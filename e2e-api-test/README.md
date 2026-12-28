@@ -1,16 +1,23 @@
 # e2e-api-test
 
-End-to-end API test of `lucky-draw` with `bash`, `curl` and `jq`. It calls an API, checks the status and body, moves to the next API and writes an HTML report.
+End-to-end API test of `lucky-draw` in Python, standard library only. It calls an API, checks the status and body, moves to the next API and writes an HTML report.
 
 ## Run
 
 Start the stack and the app as described in [observability](../observability/README.md), then:
 
 ```bash
-./run-e2e.sh
+./run_e2e.py
 ```
 
-It needs `curl`, `jq`, `openssl` and `uuidgen`. The exit code is `1` when a test case fails.
+It needs Python 3.9 or later and nothing to install. The exit code is `1` when a test case fails.
+
+| File | Holds |
+| --- | --- |
+| `run_e2e.py` | The test cases |
+| `runner.py` | Steps, checks and terminal output |
+| `client.py` | The API calls |
+| `report.py` | The HTML report |
 
 ## Test cases
 

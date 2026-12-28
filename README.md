@@ -8,7 +8,7 @@ Architecture labs. The main one is `lucky-draw`, a prize wheel under load on one
 | --- | --- | --- |
 | `lucky-draw` | The app (`lucky-draw-api`), the load generator and invariant checker (`lab-tools`), the lab dashboard (`lab-dashboard`) | [README](lucky-draw/README.md), [test results](lucky-draw/TEST-RESULTS.md) |
 | `observability` | Grafana, Loki, Tempo, Mimir and Alloy, plus scripts that run the app with the OpenTelemetry Java agent | [README](observability/README.md) |
-| `e2e-api-test` | End-to-end API test with `bash`, `curl` and `jq` | [README](e2e-api-test/README.md) |
+| `e2e-api-test` | End-to-end API test in Python | [README](e2e-api-test/README.md) |
 | `nft-test` | k6 load test and its Grafana dashboard | [README](nft-test/README.md) |
 | `api-contracts` | OpenAPI contracts in Swagger UI | [README](api-contracts/README.md) |
 | `spring-microservices-template` | Template for new Spring Boot labs, not part of the flows below | [README](spring-microservices-template/README.md) |
@@ -18,7 +18,7 @@ Architecture labs. The main one is `lucky-draw`, a prize wheel under load on one
 ```mermaid
 flowchart LR
     browser["Browser"]
-    e2e["e2e-api-test<br/>run-e2e.sh"]
+    e2e["e2e-api-test<br/>run_e2e.py"]
     k6["nft-test<br/>k6 container"]
     load["lab-tools<br/>load test"]
     swagger["Swagger UI<br/>:8088"]
@@ -103,7 +103,7 @@ The Postgres metrics include `lab_lock_wait_sessions`, the number of sessions wa
 
 ## E2E API test
 
-`e2e-api-test/run-e2e.sh` calls the app on port 8085 and checks the status and body of every call. Its 5 test cases run one after another. A failed step skips the rest of its case only.
+`e2e-api-test/run_e2e.py` calls the app on port 8085 and checks the status and body of every call. Its 5 test cases run one after another. A failed step skips the rest of its case only.
 
 - Results: `PASS`, `FAIL` or `SKIP` lines in the terminal, and an HTML report in `e2e-api-test/reports/latest.html` with failed steps in red.
 - Trace: the calls of one test case send the same trace ID, so each case is one trace in Tempo. The report links to it.
@@ -111,7 +111,7 @@ The Postgres metrics include `lab_lock_wait_sessions`, the number of sessions wa
 ```mermaid
 sequenceDiagram
     autonumber
-    participant T as run-e2e.sh
+    participant T as run_e2e.py
     participant A as lucky-draw :8085
     participant D as Postgres :5435
     participant O as Alloy and Tempo
@@ -197,7 +197,7 @@ Results appear in the terminal and in the [NFT results dashboard](http://localho
 
 ## Run everything
 
-Needs JDK 25, Docker (running), `curl`, `jq`, `openssl` and `uuidgen`. Start from the repository root.
+Needs JDK 25, Docker (running), Python 3.9 or later and `curl`. Start from the repository root.
 
 1. Start the observability stack.
 
@@ -214,7 +214,7 @@ Needs JDK 25, Docker (running), `curl`, `jq`, `openssl` and `uuidgen`. Start fro
 3. In another terminal, run the end-to-end test.
 
    ```bash
-   ./e2e-api-test/run-e2e.sh
+   ./e2e-api-test/run_e2e.py
    ```
 
 4. Run the NFT.
