@@ -2,6 +2,10 @@ plugins {
     id 'org.springframework.boot'
 }
 
+tasks.named('bootRun') {
+    jvmArgs '-XX:ActiveProcessorCount=2', '-XX:MaxRAM=2g', '-XX:MaxRAMPercentage=75'
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'

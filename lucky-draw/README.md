@@ -50,6 +50,8 @@ Scenarios, the level name stored with each run (`lab.level`), ports and warm-up 
 | `CRASH_SAFE` | at least one spin is answered |
 | `MEASURE` | at least one spin is answered |
 
+The latest scenario results and what they mean are in [TEST-RESULTS.md](TEST-RESULTS.md).
+
 ## Lab tools
 
 The load generator sends at a fixed rate and does not wait for answers. Latency counts from the time a spin was due.
@@ -80,6 +82,15 @@ The campaign is loaded once, into an empty database. Start again after changing 
 docker compose down -v
 ```
 
+## Resource limits
+
+| What | CPU | Memory | Set in |
+| --- | --- | --- | --- |
+| Postgres | 2 | 2 GiB | `compose.yaml`, a hard limit |
+| Each app instance | 2 | 2 GiB, 1.5 GiB of it heap | `lab.instance-jvm-options` and `bootRun` |
+
+The app runs outside Docker, so its values are JVM settings and not a hard limit. The JVM sizes its threads and heap for them, but the process can still use a little more. Running the jar with `java -jar` applies no limit. The load generator has none.
+
 ## Configuration
 
 | Variable | Default | Meaning |
@@ -95,7 +106,7 @@ docker compose down -v
 
 ## D1 results
 
-2026-12-28. App, load generator and Postgres on one machine, Docker with 5 CPUs, 10 connections per instance, 20 seconds per run, one run each.
+2026-12-28, before the resource limits above. App, load generator and Postgres on one machine, Docker with 5 CPUs, 10 connections per instance, 20 seconds per run, one run each.
 
 | Instances | Offered per second | Answered per second | p99 |
 | --- | --- | --- | --- |

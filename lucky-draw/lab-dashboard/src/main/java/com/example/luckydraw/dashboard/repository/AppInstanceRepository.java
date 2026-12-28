@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,7 +50,12 @@ public class AppInstanceRepository {
         }
         var port = String.valueOf(labProperties.instanceBasePort() + index);
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        var builder = new ProcessBuilder(java, "-jar", jar.toString());
+        var command = new ArrayList<String>();
+        command.add(java);
+        command.addAll(labProperties.instanceJvmOptions());
+        command.add("-jar");
+        command.add(jar.toString());
+        var builder = new ProcessBuilder(command);
         var database = labProperties.database();
         builder.environment().put("SERVER_PORT", port);
         builder.environment().put("DB_URL", database.url());

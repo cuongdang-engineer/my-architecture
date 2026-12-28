@@ -15,6 +15,10 @@ lab:
   app-jar: lucky-draw-api/build/libs/lucky-draw-api-0.0.1-SNAPSHOT.jar
   results-directory: results
   instance-base-port: 8101
+  instance-jvm-options:
+    - -XX:ActiveProcessorCount=2
+    - -XX:MaxRAM=2g
+    - -XX:MaxRAMPercentage=75
   start-timeout: 60s
   warmup-rate: 200
   warmup-seconds: 5

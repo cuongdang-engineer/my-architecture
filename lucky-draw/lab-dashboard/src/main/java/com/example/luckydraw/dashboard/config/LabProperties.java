@@ -20,6 +20,7 @@ public record LabProperties(
         @NotNull Path appJar,
         @NotNull Path resultsDirectory,
         @Min(1024) int instanceBasePort,
+        @NotNull List<@NotBlank String> instanceJvmOptions,
         @NotNull Duration startTimeout,
         @Min(1) int warmupRate,
         @Min(1) int warmupSeconds,
