@@ -38,6 +38,7 @@ querier:
   lookback_delta: 30s
 
 limits:
+  native_histograms_ingestion_enabled: true
   compactor_blocks_retention_period: 1y
   otel_metric_suffixes_enabled: true
   promote_otel_resource_attributes: service.name,service.instance.id
