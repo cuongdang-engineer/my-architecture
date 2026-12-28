@@ -1,0 +1,154 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "spins",
+      "folder": "Lucky Draw",
+      "interval": "10s",
+      "rules": [
+        {
+          "uid": "spin-p99",
+          "title": "Spin p99 above 200 ms",
+          "condition": "B",
+          "for": "30s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "annotations": {
+            "summary": "Spin p99 latency is above the N5 limit of 200 ms",
+            "__dashboardUid__": "lucky-draw",
+            "__panelId__": "6"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "mimir",
+              "model": {
+                "refId": "A",
+                "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"lucky-draw\",http_route=\"/players/{playerId}/spins\"}[1m])))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.2
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "spin-errors",
+          "title": "Spin 5xx ratio above 1%",
+          "condition": "B",
+          "for": "30s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "annotations": {
+            "summary": "More than 1% of spins return a server error",
+            "__dashboardUid__": "lucky-draw",
+            "__panelId__": "3"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "mimir",
+              "model": {
+                "refId": "A",
+                "expr": "(sum(rate(http_server_request_duration_seconds_count{service_name=\"lucky-draw\",http_route=\"/players/{playerId}/spins\",http_response_status_code=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{service_name=\"lucky-draw\",http_route=\"/players/{playerId}/spins\"}[1m]))",
+                "instant": true
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.01
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "lock-waits",
+          "title": "Sessions waiting on a lock",
+          "condition": "B",
+          "for": "30s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "annotations": {
+            "summary": "More than 5 database sessions wait on a lock",
+            "__dashboardUid__": "lucky-draw",
+            "__panelId__": "8"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "mimir",
+              "model": {
+                "refId": "A",
+                "expr": "max(lab_lock_wait_sessions)",
+                "instant": true
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        5
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

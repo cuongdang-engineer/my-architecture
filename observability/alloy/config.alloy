@@ -1,0 +1,60 @@
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.mimir.input]
+    logs    = [otelcol.exporter.otlphttp.loki.input]
+    traces  = [otelcol.exporter.otlphttp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlphttp "mimir" {
+  client {
+    endpoint = "http://mimir:9009/otlp"
+  }
+}
+
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = "http://loki:3100/otlp"
+  }
+}
+
+otelcol.exporter.otlphttp "tempo" {
+  client {
+    endpoint = "http://tempo:4318"
+  }
+}
+
+prometheus.exporter.postgres "lab" {
+  data_source_names          = ["postgresql://luckydraw:luckydraw@" + sys.env("LAB_DB_ADDRESS") + "/" + sys.env("LAB_DB_NAME") + "?sslmode=disable"]
+  disable_settings_metrics   = true
+  custom_queries_config_path = "/etc/alloy/postgres-queries.yaml"
+}
+
+prometheus.scrape "postgres" {
+  targets         = prometheus.exporter.postgres.lab.targets
+  forward_to      = [prometheus.remote_write.mimir.receiver]
+  scrape_interval = "5s"
+  scrape_timeout  = "4s"
+}
+
+prometheus.remote_write "mimir" {
+  endpoint {
+    url = "http://mimir:9009/api/v1/push"
+  }
+}

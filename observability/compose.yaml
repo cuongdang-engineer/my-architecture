@@ -1,0 +1,74 @@
+name: observability
+
+services:
+  loki:
+    image: grafana/loki:3.6.24
+    command: -config.file=/etc/loki/loki.yaml
+    mem_limit: 384m
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+
+  tempo:
+    image: grafana/tempo:2.10.11
+    command: -config.file=/etc/tempo/tempo.yaml
+    user: "0"
+    mem_limit: 640m
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  mimir:
+    image: grafana/mimir:2.17.12
+    command: -config.file=/etc/mimir/mimir.yaml
+    mem_limit: 512m
+    volumes:
+      - ./mimir/mimir.yaml:/etc/mimir/mimir.yaml:ro
+      - mimir-data:/data
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+    mem_limit: 384m
+    environment:
+      LAB_DB_ADDRESS: ${LAB_DB_ADDRESS:-host.docker.internal:5435}
+      LAB_DB_NAME: ${LAB_DB_NAME:-luckydraw_observability}
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:12345:12345"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./alloy/postgres-queries.yaml:/etc/alloy/postgres-queries.yaml:ro
+    depends_on:
+      - loki
+      - tempo
+      - mimir
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    mem_limit: 384m
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3002:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - loki
+      - tempo
+      - mimir
+
+volumes:
+  loki-data:
+  tempo-data:
+  mimir-data:
+  grafana-data:

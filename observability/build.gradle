@@ -1,0 +1,21 @@
+plugins {
+    id 'base'
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    otelAgent
+}
+
+dependencies {
+    otelAgent 'io.opentelemetry.javaagent:opentelemetry-javaagent:2.34.0'
+}
+
+tasks.register('copyOtelAgent', Copy) {
+    from configurations.otelAgent
+    into layout.buildDirectory.dir('otel')
+    rename { 'opentelemetry-javaagent.jar' }
+}
