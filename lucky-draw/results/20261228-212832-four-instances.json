@@ -1,0 +1,249 @@
+{
+  "runId" : "20261228-212832-four-instances",
+  "level" : "D1",
+  "scenarioId" : "four-instances",
+  "scenarioName" : "Four instances",
+  "instances" : 4,
+  "rate" : 1500,
+  "seconds" : 20,
+  "startedAt" : "2026-12-28T14:28:32.778955Z",
+  "passed" : true,
+  "failureReasons" : [ ],
+  "sent" : 30000,
+  "answeredPerSecond" : 453.8906623530164,
+  "p50Millis" : 5213.964523,
+  "p99Millis" : 9877.497853,
+  "outcomes" : {
+    "HTTP 200" : 13616,
+    "HttpTimeoutException" : 16384
+  },
+  "peakLockWaiting" : 39,
+  "lockedQuery" : "UPDATE prize SET remaining = remaining - 1 WHERE code = $1 AND remaining > 0",
+  "checks" : [ {
+    "invariant" : "N1 never award more than the stock",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N2 the ledger adds up",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N3 a request runs at most once",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N4 an answered spin is never lost",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "F5 player limits hold",
+    "passed" : true,
+    "violations" : [ ]
+  } ],
+  "prizes" : [ {
+    "code" : "IPHONE",
+    "name" : "iPhone",
+    "stock" : 100,
+    "awarded" : 39,
+    "left" : 61
+  }, {
+    "code" : "VOUCHER_500K",
+    "name" : "500K voucher",
+    "stock" : 1000,
+    "awarded" : 303,
+    "left" : 697
+  }, {
+    "code" : "VOUCHER_50K",
+    "name" : "50K voucher",
+    "stock" : 100000,
+    "awarded" : 6087,
+    "left" : 93913
+  }, {
+    "code" : "VOUCHER_20K",
+    "name" : "20K voucher",
+    "stock" : 1000000,
+    "awarded" : 17901,
+    "left" : 982099
+  } ],
+  "samples" : [ {
+    "second" : 1,
+    "answered" : 474,
+    "failed" : 0,
+    "p99Millis" : 713.814401,
+    "lockWaiting" : 38
+  }, {
+    "second" : 2,
+    "answered" : 609,
+    "failed" : 0,
+    "p99Millis" : 1333.773433,
+    "lockWaiting" : 37
+  }, {
+    "second" : 3,
+    "answered" : 638,
+    "failed" : 0,
+    "p99Millis" : 1988.485465,
+    "lockWaiting" : 38
+  }, {
+    "second" : 4,
+    "answered" : 643,
+    "failed" : 0,
+    "p99Millis" : 2671.6997,
+    "lockWaiting" : 36
+  }, {
+    "second" : 5,
+    "answered" : 720,
+    "failed" : 0,
+    "p99Millis" : 3069.936609,
+    "lockWaiting" : 38
+  }, {
+    "second" : 6,
+    "answered" : 789,
+    "failed" : 0,
+    "p99Millis" : 3555.900256,
+    "lockWaiting" : 38
+  }, {
+    "second" : 7,
+    "answered" : 765,
+    "failed" : 0,
+    "p99Millis" : 4012.127992,
+    "lockWaiting" : 38
+  }, {
+    "second" : 8,
+    "answered" : 749,
+    "failed" : 0,
+    "p99Millis" : 4533.079798,
+    "lockWaiting" : 37
+  }, {
+    "second" : 9,
+    "answered" : 817,
+    "failed" : 0,
+    "p99Millis" : 4987.223319,
+    "lockWaiting" : 37
+  }, {
+    "second" : 10,
+    "answered" : 729,
+    "failed" : 0,
+    "p99Millis" : 5569.184126,
+    "lockWaiting" : 37
+  }, {
+    "second" : 11,
+    "answered" : 808,
+    "failed" : 1,
+    "p99Millis" : 6051.643497,
+    "lockWaiting" : 37
+  }, {
+    "second" : 12,
+    "answered" : 764,
+    "failed" : 0,
+    "p99Millis" : 6508.839017,
+    "lockWaiting" : 36
+  }, {
+    "second" : 13,
+    "answered" : 739,
+    "failed" : 4,
+    "p99Millis" : 7083.223631,
+    "lockWaiting" : 36
+  }, {
+    "second" : 14,
+    "answered" : 654,
+    "failed" : 11,
+    "p99Millis" : 7537.105243,
+    "lockWaiting" : 38
+  }, {
+    "second" : 15,
+    "answered" : 766,
+    "failed" : 15,
+    "p99Millis" : 7988.440374,
+    "lockWaiting" : 37
+  }, {
+    "second" : 16,
+    "answered" : 728,
+    "failed" : 11,
+    "p99Millis" : 8582.679124,
+    "lockWaiting" : 39
+  }, {
+    "second" : 17,
+    "answered" : 676,
+    "failed" : 17,
+    "p99Millis" : 9125.152145,
+    "lockWaiting" : 38
+  }, {
+    "second" : 18,
+    "answered" : 837,
+    "failed" : 20,
+    "p99Millis" : 9524.625864,
+    "lockWaiting" : 37
+  }, {
+    "second" : 19,
+    "answered" : 636,
+    "failed" : 98,
+    "p99Millis" : 9990.775649,
+    "lockWaiting" : 37
+  }, {
+    "second" : 20,
+    "answered" : 75,
+    "failed" : 1280,
+    "p99Millis" : 9995.623516,
+    "lockWaiting" : 36
+  }, {
+    "second" : 21,
+    "answered" : 0,
+    "failed" : 1490,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 37
+  }, {
+    "second" : 22,
+    "answered" : 0,
+    "failed" : 1495,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 38
+  }, {
+    "second" : 23,
+    "answered" : 0,
+    "failed" : 1497,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 37
+  }, {
+    "second" : 24,
+    "answered" : 0,
+    "failed" : 1486,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 38
+  }, {
+    "second" : 25,
+    "answered" : 0,
+    "failed" : 1494,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 37
+  }, {
+    "second" : 26,
+    "answered" : 0,
+    "failed" : 1491,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 38
+  }, {
+    "second" : 27,
+    "answered" : 0,
+    "failed" : 1492,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 38
+  }, {
+    "second" : 28,
+    "answered" : 0,
+    "failed" : 1492,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 37
+  }, {
+    "second" : 29,
+    "answered" : 0,
+    "failed" : 1494,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 38
+  }, {
+    "second" : 30,
+    "answered" : 0,
+    "failed" : 1496,
+    "p99Millis" : 0.0,
+    "lockWaiting" : 37
+  } ]
+}

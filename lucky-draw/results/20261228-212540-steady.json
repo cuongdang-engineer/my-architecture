@@ -1,0 +1,194 @@
+{
+  "runId" : "20261228-212540-steady",
+  "level" : "D1",
+  "scenarioId" : "steady",
+  "scenarioName" : "Steady load",
+  "instances" : 1,
+  "rate" : 700,
+  "seconds" : 20,
+  "startedAt" : "2026-12-28T14:25:40.327193Z",
+  "passed" : true,
+  "failureReasons" : [ ],
+  "sent" : 14000,
+  "answeredPerSecond" : 699.8963949315702,
+  "p50Millis" : 3.923651,
+  "p99Millis" : 69.238109,
+  "outcomes" : {
+    "HTTP 200" : 14000
+  },
+  "peakLockWaiting" : 8,
+  "lockedQuery" : "UPDATE prize SET remaining = remaining - 1 WHERE code = $1 AND remaining > 0",
+  "checks" : [ {
+    "invariant" : "N1 never award more than the stock",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N2 the ledger adds up",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N3 a request runs at most once",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "N4 an answered spin is never lost",
+    "passed" : true,
+    "violations" : [ ]
+  }, {
+    "invariant" : "F5 player limits hold",
+    "passed" : true,
+    "violations" : [ ]
+  } ],
+  "prizes" : [ {
+    "code" : "IPHONE",
+    "name" : "iPhone",
+    "stock" : 100,
+    "awarded" : 16,
+    "left" : 84
+  }, {
+    "code" : "VOUCHER_500K",
+    "name" : "500K voucher",
+    "stock" : 1000,
+    "awarded" : 145,
+    "left" : 855
+  }, {
+    "code" : "VOUCHER_50K",
+    "name" : "50K voucher",
+    "stock" : 100000,
+    "awarded" : 2787,
+    "left" : 97213
+  }, {
+    "code" : "VOUCHER_20K",
+    "name" : "20K voucher",
+    "stock" : 1000000,
+    "awarded" : 8395,
+    "left" : 991605
+  } ],
+  "samples" : [ {
+    "second" : 1,
+    "answered" : 697,
+    "failed" : 0,
+    "p99Millis" : 8.09335,
+    "lockWaiting" : 0
+  }, {
+    "second" : 2,
+    "answered" : 701,
+    "failed" : 0,
+    "p99Millis" : 10.053575,
+    "lockWaiting" : 0
+  }, {
+    "second" : 3,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 11.614082,
+    "lockWaiting" : 0
+  }, {
+    "second" : 4,
+    "answered" : 700,
+    "failed" : 0,
+    "p99Millis" : 34.387368,
+    "lockWaiting" : 4
+  }, {
+    "second" : 5,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 76.993731,
+    "lockWaiting" : 5
+  }, {
+    "second" : 6,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 22.776714,
+    "lockWaiting" : 1
+  }, {
+    "second" : 7,
+    "answered" : 697,
+    "failed" : 0,
+    "p99Millis" : 13.805881,
+    "lockWaiting" : 1
+  }, {
+    "second" : 8,
+    "answered" : 648,
+    "failed" : 0,
+    "p99Millis" : 96.07922,
+    "lockWaiting" : 8
+  }, {
+    "second" : 9,
+    "answered" : 758,
+    "failed" : 0,
+    "p99Millis" : 110.458521,
+    "lockWaiting" : 7
+  }, {
+    "second" : 10,
+    "answered" : 700,
+    "failed" : 0,
+    "p99Millis" : 7.961667,
+    "lockWaiting" : 0
+  }, {
+    "second" : 11,
+    "answered" : 700,
+    "failed" : 0,
+    "p99Millis" : 9.468465,
+    "lockWaiting" : 1
+  }, {
+    "second" : 12,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 7.913473,
+    "lockWaiting" : 1
+  }, {
+    "second" : 13,
+    "answered" : 701,
+    "failed" : 0,
+    "p99Millis" : 7.989862,
+    "lockWaiting" : 1
+  }, {
+    "second" : 14,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 6.948259,
+    "lockWaiting" : 1
+  }, {
+    "second" : 15,
+    "answered" : 701,
+    "failed" : 0,
+    "p99Millis" : 7.651958,
+    "lockWaiting" : 0
+  }, {
+    "second" : 16,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 6.961827,
+    "lockWaiting" : 1
+  }, {
+    "second" : 17,
+    "answered" : 701,
+    "failed" : 0,
+    "p99Millis" : 7.790864,
+    "lockWaiting" : 2
+  }, {
+    "second" : 18,
+    "answered" : 700,
+    "failed" : 0,
+    "p99Millis" : 9.803127,
+    "lockWaiting" : 0
+  }, {
+    "second" : 19,
+    "answered" : 699,
+    "failed" : 0,
+    "p99Millis" : 7.093896,
+    "lockWaiting" : 0
+  }, {
+    "second" : 20,
+    "answered" : 700,
+    "failed" : 0,
+    "p99Millis" : 11.07032,
+    "lockWaiting" : 0
+  }, {
+    "second" : 21,
+    "answered" : 3,
+    "failed" : 0,
+    "p99Millis" : 4.384446,
+    "lockWaiting" : 0
+  } ]
+}

@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: lucky-draw-lab
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  address: 127.0.0.1
+  port: ${SERVER_PORT:8087}
+
+lab:
+  level: D1
+  api-docs-origin: ${API_DOCS_ORIGIN:http://localhost:8088}
+  app-jar: lucky-draw-api/build/libs/lucky-draw-api-0.0.1-SNAPSHOT.jar
+  results-directory: results
+  instance-base-port: 8101
+  start-timeout: 60s
+  warmup-rate: 200
+  warmup-seconds: 5
+  players: 100000
+  database:
+    admin-url: jdbc:postgresql://localhost:5435/luckydraw
+    url: jdbc:postgresql://localhost:5435/luckydraw_lab
+    name: luckydraw_lab
+    username: luckydraw
+    password: luckydraw
+  scenarios:
+    - id: smoke
+      name: Smoke
+      requirement: N1, N2, N3
+      description: Light load on one instance
+      instances: 1
+      rate: 100
+      seconds: 10
+      expectation: ALL_ANSWERED
+    - id: duplicates
+      name: Duplicate requests
+      requirement: N3, F8
+      description: Every request ID is sent 5 times at once
+      instances: 1
+      rate: 100
+      seconds: 10
+      copies: 5
+      expectation: ALL_ANSWERED
+    - id: steady
+      name: Steady load
+      requirement: N5
+      description: About 70% of the highest rate, p99 under 200 ms
+      instances: 1
+      rate: 700
+      seconds: 20
+      expectation: ALL_ANSWERED
+      p99-limit-millis: 200
+    - id: sell-out
+      name: Sell out
+      requirement: N1, F5, F6
+      description: Stock divided by 100, so prizes run out
+      instances: 1
+      rate: 700
+      seconds: 20
+      stock-divisor: 100
+      expectation: ALL_ANSWERED
+    - id: crash
+      name: Crash
+      requirement: N4
+      description: kill -9 halfway, then the instance is started again
+      instances: 1
+      rate: 400
+      seconds: 20
+      kill-instance: true
+      expectation: CRASH_SAFE
+    - id: overload
+      name: Overload
+      requirement: N9
+      description: More than the app can hold, extra spins must get a 503
+      instances: 1
+      rate: 1500
+      seconds: 20
+      expectation: FAST_REJECTION
+    - id: two-instances
+      name: Two instances
+      requirement: N6
+      description: Overload rate spread over 2 instances
+      instances: 2
+      rate: 1500
+      seconds: 20
+      expectation: MEASURE
+    - id: four-instances
+      name: Four instances
+      requirement: N6
+      description: Overload rate spread over 4 instances
+      instances: 4
+      rate: 1500
+      seconds: 20
+      expectation: MEASURE

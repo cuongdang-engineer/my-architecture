@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Draw Lab</title>
+<style>
+  :root { color-scheme: light dark; --surface: #fcfcfb; --page: #f4f4f1; --ink: #0b0b0b; --muted: #6b6a66;
+    --grid: #e4e3df; --series: #2a78d6; --good: #0ca30c; --critical: #d03b3b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface: #1a1a19; --page: #101010; --ink: #f5f5f3; --muted: #a3a29d; --grid: #33332f; --series: #3987e5; }
+  }
+  body { font-family: system-ui, sans-serif; background: var(--page); color: var(--ink); margin: 0;
+    padding: 1.5rem; max-width: 72rem; margin-inline: auto; font-size: 14px; }
+  h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+  h2 { font-size: 1rem; margin: 0 0 .75rem; }
+  section { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 1rem;
+    margin-bottom: 1rem; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.number, th.number { text-align: right; }
+  small, .muted { color: var(--muted); }
+  button { font: inherit; padding: .25rem .9rem; cursor: pointer; }
+  button:disabled { cursor: default; }
+  button.link { background: none; border: 0; padding: 0; color: var(--series); text-decoration: underline; }
+  .pass::before { content: "✓ "; color: var(--good); }
+  .fail::before { content: "✕ "; color: var(--critical); }
+  .tiles { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+  .tile { border: 1px solid var(--grid); border-radius: 6px; padding: .5rem .9rem; min-width: 8rem; }
+  .tile b { display: block; font-size: 1.5rem; font-weight: 600; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart text { fill: var(--muted); font-size: 11px; }
+  .chart h3 { font-size: .85rem; margin: 0 0 .25rem; font-weight: 500; }
+  .readout { height: 1.2rem; color: var(--muted); }
+  ul { margin: .5rem 0; padding-left: 1.2rem; }
+  code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Lucky Draw Lab</h1>
+
+<section>
+  <h2>Test scenarios</h2>
+  <p class="muted">A run starts its own instances on a separate lab database and resets that data.</p>
+  <p id="message" role="status"></p>
+  <table>
+    <thead><tr><th>Scenario</th><th>Tests</th><th class="number">Instances</th><th class="number">Spins/s</th>
+      <th class="number">Seconds</th><th>Last result</th><th></th></tr></thead>
+    <tbody id="scenarios"></tbody>
+  </table>
+</section>
+
+<section id="detail" hidden>
+  <h2 id="detail-title"></h2>
+  <ul id="reasons"></ul>
+  <div class="tiles" id="tiles"></div>
+  <div class="charts" id="charts"></div>
+  <div id="final"></div>
+</section>
+
+<section>
+  <h2>Stored runs</h2>
+  <table>
+    <thead><tr><th>Started</th><th>Level</th><th>Scenario</th><th>Result</th><th class="number">Answered/s</th>
+      <th class="number">p99 ms</th></tr></thead>
+    <tbody id="runs"></tbody>
+  </table>
+</section>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const wait = millis => new Promise(resolve => setTimeout(resolve, millis));
+  const number = value => Math.round(value).toLocaleString();
+  let running = false;
+
+  function node(tag, attributes = {}, ...children) {
+    const element = document.createElement(tag);
+    Object.assign(element, attributes);
+    element.append(...children);
+    return element;
+  }
+
+  const numberCell = value => node("td", { className: "number" }, value);
+  const verdict = passed => node("span", { className: passed ? "pass" : "fail" }, passed ? "Pass" : "Fail");
+
+  function table(headings, rows) {
+    return node("table", {},
+      node("thead", {}, node("tr", {}, ...headings.map(heading => node("th", {}, heading)))),
+      node("tbody", {}, ...rows.map(cells => node("tr", {}, ...cells.map(cell => node("td", {}, cell))))));
+  }
+
+  async function request(path, options) {
+    const response = await fetch(path, options);
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail);
+    return body;
+  }
+
+  function svg(tag, attributes, text = "") {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+    element.textContent = text;
+    return element;
+  }
+
+  function chart(title, unit, samples, key) {
+    const width = 340, height = 140, left = 46, bottom = 18, top = 8;
+    const peak = Math.max(1, ...samples.map(sample => sample[key]));
+    const x = index => left + (samples.length < 2 ? 0 : index * (width - left - 6) / (samples.length - 1));
+    const y = value => top + (height - top - bottom) * (1 - value / peak);
+    const drawing = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": title });
+    for (const value of [0, peak / 2, peak]) {
+      drawing.append(svg("line", { x1: left, x2: width - 6, y1: y(value), y2: y(value), stroke: "var(--grid)" }),
+        svg("text", { x: left - 6, y: y(value) + 4, "text-anchor": "end" }, number(value)));
+    }
+    drawing.append(svg("text", { x: left, y: height - 4 }, "1 s"),
+      svg("text", { x: width - 6, y: height - 4, "text-anchor": "end" }, `${samples.length} s`),
+      svg("polyline", { fill: "none", stroke: "var(--series)", "stroke-width": 2,
+        points: samples.map((sample, index) => `${x(index)},${y(sample[key])}`).join(" ") }));
+    const cursor = svg("line", { y1: top, y2: height - bottom, stroke: "var(--muted)", visibility: "hidden" });
+    const readout = node("div", { className: "readout" }, `Peak ${number(peak)} ${unit}`);
+    drawing.append(cursor);
+    drawing.addEventListener("pointermove", event => {
+      const box = drawing.getBoundingClientRect();
+      const position = (event.clientX - box.left) * width / box.width;
+      const index = Math.max(0, Math.min(samples.length - 1,
+        Math.round((position - left) / (width - left - 6) * (samples.length - 1))));
+      cursor.setAttribute("x1", x(index));
+      cursor.setAttribute("x2", x(index));
+      cursor.setAttribute("visibility", "visible");
+      readout.textContent = `Second ${samples[index].second}: ${number(samples[index][key])} ${unit}`;
+    });
+    return node("div", { className: "chart" }, node("h3", {}, title), drawing, readout);
+  }
+
+  function drawCharts(samples) {
+    byId("charts").replaceChildren(...(samples.length ? [
+      chart("Answered spins per second", "spins", samples, "answered"),
+      chart("Failed spins per second", "spins", samples, "failed"),
+      chart("p99 latency of answered spins", "ms", samples, "p99Millis"),
+      chart("Sessions waiting on a lock", "sessions", samples, "lockWaiting")
+    ] : []));
+  }
+
+  function showRun(run) {
+    byId("detail").hidden = false;
+    byId("detail-title").replaceChildren(`${run.scenarioName} · ${run.level} · `, verdict(run.passed));
+    byId("reasons").replaceChildren(...run.failureReasons.map(reason => node("li", {}, reason)));
+    byId("tiles").replaceChildren(...[
+      ["Answered/s", number(run.answeredPerSecond)], ["p50 ms", number(run.p50Millis)],
+      ["p99 ms", number(run.p99Millis)], ["Sent", number(run.sent)], ["Peak lock waits", number(run.peakLockWaiting)]
+    ].map(([label, value]) => node("div", { className: "tile" }, node("small", {}, label), node("b", {}, value))));
+    drawCharts(run.samples);
+    byId("final").replaceChildren(
+      node("h2", {}, "Checks"),
+      table(["Invariant", "Result", "Violations"], run.checks.map(check =>
+        [check.invariant, verdict(check.passed), check.violations.join("; ")])),
+      node("h2", {}, "Prizes"),
+      table(["Prize", "Stock", "Awarded", "Left"], run.prizes.map(prize =>
+        [prize.name, number(prize.stock), number(prize.awarded), number(prize.left)])),
+      node("h2", {}, "Outcomes"),
+      table(["Outcome", "Spins"], Object.entries(run.outcomes).map(([outcome, total]) => [outcome, number(total)])),
+      ...(run.lockedQuery ? [node("h2", {}, "Statement most sessions waited on"),
+        node("code", {}, run.lockedQuery)] : []));
+  }
+
+  async function openRun(runId) {
+    showRun(await request(`/lab/runs/${encodeURIComponent(runId)}`));
+    byId("detail").scrollIntoView({ behavior: "smooth" });
+  }
+
+  const runLink = (run, ...content) =>
+    node("button", { className: "link", onclick: () => openRun(run.runId) }, ...content);
+
+  async function refreshTables() {
+    const [scenarios, runs] = await Promise.all([request("/lab/scenarios"), request("/lab/runs")]);
+    byId("scenarios").replaceChildren(...scenarios.map(scenario => node("tr", {},
+      node("td", {}, node("strong", {}, scenario.name), node("br"), node("small", {}, scenario.description)),
+      node("td", {}, scenario.requirement),
+      numberCell(scenario.instances), numberCell(number(scenario.rate)), numberCell(scenario.seconds),
+      node("td", {}, scenario.lastRun ? runLink(scenario.lastRun, verdict(scenario.lastRun.passed),
+        ` · ${number(scenario.lastRun.answeredPerSecond)}/s · p99 ${number(scenario.lastRun.p99Millis)} ms`)
+        : node("small", {}, "Not run yet")),
+      node("td", {}, node("button", { disabled: running, onclick: () => startRun(scenario.id) }, "Run")))));
+    byId("runs").replaceChildren(...runs.map(run => node("tr", {},
+      node("td", {}, runLink(run, new Date(run.startedAt).toLocaleString())),
+      node("td", {}, run.level), node("td", {}, run.scenarioName), node("td", {}, verdict(run.passed)),
+      numberCell(number(run.answeredPerSecond)), numberCell(number(run.p99Millis)))));
+  }
+
+  async function follow() {
+    let status = await request("/lab/runs/current");
+    running = status.running;
+    if (!running) return;
+    await refreshTables();
+    byId("detail").hidden = false;
+    byId("reasons").replaceChildren();
+    byId("tiles").replaceChildren();
+    byId("final").replaceChildren();
+    while (status.running) {
+      byId("detail-title").textContent = `${status.scenarioId}: ${status.phase.toLowerCase().replace("_", " ")}...`;
+      drawCharts(status.samples);
+      await wait(1000);
+      status = await request("/lab/runs/current");
+    }
+    running = false;
+    await refreshTables();
+    if (status.error) {
+      byId("detail-title").textContent = `Run failed: ${status.error}`;
+    } else {
+      showRun(await request(`/lab/runs/${encodeURIComponent(status.runId)}`));
+    }
+  }
+
+  async function startRun(scenarioId) {
+    byId("message").textContent = "";
+    try {
+      await request("/lab/runs", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenarioId }) });
+      await follow();
+    } catch (error) {
+      byId("message").textContent = error.message;
+    }
+  }
+
+  refreshTables().then(follow).catch(error => byId("message").textContent = error.message);
+</script>
+</body>
+</html>

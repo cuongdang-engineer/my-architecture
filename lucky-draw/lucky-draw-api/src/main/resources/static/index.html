@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Draw</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 24rem; margin: 2rem auto; padding: 0 1rem; text-align: center; }
+  #wheel { width: 9rem; height: 9rem; margin: 1.5rem auto; border-radius: 50%;
+    background: conic-gradient(#d64545 0 20%, #e9a23b 0 40%, #4c9f70 0 60%, #3b82c4 0 80%, #8a63b8 0); }
+  #wheel.turning { animation: turn .7s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  button { font-size: 1.1rem; padding: .6rem 2.5rem; }
+  ul { list-style: none; padding: 0; text-align: left; font-variant-numeric: tabular-nums; }
+  li { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #8884; }
+</style>
+</head>
+<body>
+<h1 id="campaign">Lucky Draw</h1>
+<div id="wheel"></div>
+<h2 id="headline">Loading...</h2>
+<p id="detail"></p>
+<p id="balance"></p>
+<button id="spin" disabled>Spin</button>
+<h3>My spins</h3>
+<ul id="history"></ul>
+<script>
+  const playerId = new URLSearchParams(location.search).get("player") || "player-1";
+  const pendingKey = `lucky-draw.pending.${playerId}`;
+  const element = id => document.getElementById(id);
+  const wait = millis => new Promise(resolve => setTimeout(resolve, millis));
+  let startsAt = 0;
+  let clockOffset = 0;
+  let balance = 0;
+  let spins = [];
+  let busy = false;
+
+  const serverNow = () => Date.now() + clockOffset;
+
+  function show(headline, detail = "") {
+    element("headline").textContent = headline;
+    element("detail").textContent = detail;
+  }
+
+  function render() {
+    const started = serverNow() >= startsAt;
+    element("balance").textContent = balance === 1 ? "1 spin left" : `${balance} spins left`;
+    element("spin").disabled = busy || !started || balance === 0;
+    element("history").replaceChildren(...spins.map(spin => {
+      const item = document.createElement("li");
+      for (const text of [new Date(spin.createdAt).toLocaleTimeString(), `S-${spin.spinId}`,
+          spin.prize ? spin.prize.name : "No prize"]) {
+        const cell = document.createElement("span");
+        cell.textContent = text;
+        item.append(cell);
+      }
+      return item;
+    }));
+  }
+
+  async function countDown() {
+    while (serverNow() < startsAt) {
+      const seconds = Math.ceil((startsAt - serverNow()) / 1000);
+      const clock = [seconds / 3600, seconds / 60 % 60, seconds % 60]
+        .map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+      show(`Starts in ${clock}`);
+      render();
+      await wait(250);
+    }
+    show(balance === 0 ? "No spins left" : "Ready");
+    render();
+  }
+
+  async function loadPlayer() {
+    const response = await fetch(`/players/${encodeURIComponent(playerId)}`);
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail);
+    balance = body.balance;
+    spins = body.spins;
+  }
+
+  async function sendSpin(requestId) {
+    const response = await fetch(`/players/${encodeURIComponent(playerId)}/spins`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId }),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (response.status >= 500) throw new Error("unknown result");
+    return { ok: response.ok, body: await response.json() };
+  }
+
+  async function spin() {
+    busy = true;
+    const requestId = localStorage.getItem(pendingKey) || crypto.randomUUID();
+    localStorage.setItem(pendingKey, requestId);
+    element("wheel").classList.add("turning");
+    show("Spinning...");
+    render();
+    let result;
+    while (!result) {
+      try {
+        result = await sendSpin(requestId);
+      } catch {
+        show("We are checking your spin", "This takes a few seconds. You will not lose a spin.");
+        await wait(2000);
+      }
+    }
+    localStorage.removeItem(pendingKey);
+    element("wheel").classList.remove("turning");
+    busy = false;
+    if (result.ok) {
+      const won = result.body.prize;
+      show(won ? "You won!" : "Better luck next time", `${won ? won.name + " · " : ""}Spin S-${result.body.spinId}`);
+    } else {
+      show(result.body.detail);
+    }
+    await loadPlayer().catch(() => {});
+    render();
+  }
+
+  async function start() {
+    const campaign = await (await fetch("/campaign")).json();
+    element("campaign").textContent = campaign.name;
+    startsAt = Date.parse(campaign.startsAt);
+    clockOffset = Date.parse(campaign.serverTime) - Date.now();
+    await loadPlayer();
+    element("spin").addEventListener("click", spin);
+    if (localStorage.getItem(pendingKey)) {
+      await spin();
+    } else {
+      await countDown();
+    }
+  }
+
+  start().catch(error => show("Cannot load the game", error.message));
+</script>
+</body>
+</html>

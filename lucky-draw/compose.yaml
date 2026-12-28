@@ -1,0 +1,10 @@
+services:
+  lucky-draw-db:
+    image: postgres:18-alpine
+    command: postgres -c max_connections=200
+    environment:
+      POSTGRES_DB: luckydraw
+      POSTGRES_USER: luckydraw
+      POSTGRES_PASSWORD: luckydraw
+    ports:
+      - "127.0.0.1:5435:5432"

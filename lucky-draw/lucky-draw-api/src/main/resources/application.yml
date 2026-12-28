@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: lucky-draw
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/luckydraw}
+    username: ${DB_USERNAME:luckydraw}
+    password: ${DB_PASSWORD:luckydraw}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  sql:
+    init:
+      mode: always
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+lucky-draw:
+  api-docs-origin: ${API_DOCS_ORIGIN:http://localhost:8088}
+  history-size: 20
+  campaign:
+    name: Tet Lucky Draw
+    starts-at: ${CAMPAIGN_STARTS_AT:2026-01-01T00:00:00Z}
+    players: ${CAMPAIGN_PLAYERS:100000}
+    spins-per-player: 20
+    prizes:
+      - code: IPHONE
+        name: iPhone
+        stock: 100
+        odds-per-mille: 1
+        max-per-player: 1
+      - code: VOUCHER_500K
+        name: 500K voucher
+        stock: 1000
+        odds-per-mille: 10
+      - code: VOUCHER_50K
+        name: 50K voucher
+        stock: 100000
+        odds-per-mille: 200
+      - code: VOUCHER_20K
+        name: 20K voucher
+        stock: 1000000
+        odds-per-mille: 600

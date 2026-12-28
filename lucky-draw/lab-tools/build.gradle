@@ -1,0 +1,28 @@
+dependencies {
+    runtimeOnly 'org.postgresql:postgresql'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+}
+
+tasks.register('loadTest', JavaExec) {
+    group = 'lab'
+    description = 'Sends spins at a fixed rate'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.luckydraw.lab.LoadTestApplication'
+    workingDir = rootDir
+}
+
+tasks.register('verifyInvariants', JavaExec) {
+    group = 'lab'
+    description = 'Checks the invariants against the stored data'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.luckydraw.lab.InvariantCheckerApplication'
+    workingDir = rootDir
+}
+
+tasks.named('test') {
+    inputs.file("$rootDir/lucky-draw-api/src/main/resources/schema.sql")
+    systemProperty 'schema.file', "$rootDir/lucky-draw-api/src/main/resources/schema.sql"
+}
