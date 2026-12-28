@@ -1,0 +1,176 @@
+openapi: 3.1.0
+info:
+  title: Lucky Draw API
+  version: 1.0.0
+  description: Spin a prize wheel. A request ID makes a spin safe to retry.
+servers:
+  - url: http://localhost:8080
+paths:
+  /campaign:
+    get:
+      summary: Get the campaign and the server time
+      operationId: getCampaign
+      tags: [campaign]
+      responses:
+        "200":
+          description: The campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+  /players/{playerId}:
+    get:
+      summary: Get the balance and the latest spins
+      operationId: getPlayer
+      tags: [player]
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      responses:
+        "200":
+          description: The player, with the newest spin first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "404":
+          $ref: "#/components/responses/PlayerNotFound"
+  /players/{playerId}/spins:
+    post:
+      summary: Spin once
+      description: >-
+        Send the same request ID to retry. The answer is the stored result of the first try.
+        After a timeout or a 5xx the spin may be committed, so retry with the same ID.
+      operationId: spin
+      tags: [player]
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpinRequest"
+      responses:
+        "200":
+          description: The committed result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spin"
+        "400":
+          description: The request ID is missing or is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/PlayerNotFound"
+        "409":
+          description: "`CAMPAIGN_NOT_STARTED`, `NO_SPINS_LEFT` or `REQUEST_ID_CONFLICT` (used by another player)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  parameters:
+    PlayerId:
+      name: playerId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: player-1
+  responses:
+    PlayerNotFound:
+      description: "`PLAYER_NOT_FOUND`"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Campaign:
+      type: object
+      required: [name, startsAt, serverTime, prizes]
+      properties:
+        name:
+          type: string
+          example: Tet Lucky Draw
+        startsAt:
+          type: string
+          format: date-time
+        serverTime:
+          type: string
+          format: date-time
+        prizes:
+          type: array
+          description: Highest tier first
+          items:
+            $ref: "#/components/schemas/Prize"
+    Prize:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          example: VOUCHER_50K
+        name:
+          type: string
+          example: 50K voucher
+    Player:
+      type: object
+      required: [playerId, balance, spins]
+      properties:
+        playerId:
+          type: string
+          example: player-1
+        balance:
+          type: integer
+          example: 18
+        spins:
+          type: array
+          items:
+            $ref: "#/components/schemas/Spin"
+    SpinRequest:
+      type: object
+      required: [requestId]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          example: 6f1c2c1e-9f0a-4f43-9d7a-3b6f0a1c2d3e
+    Spin:
+      type: object
+      required: [spinId, requestId, balance, createdAt]
+      properties:
+        spinId:
+          type: integer
+          format: int64
+          example: 91
+        requestId:
+          type: string
+          format: uuid
+        prize:
+          description: "`null` when the spin won nothing"
+          oneOf:
+            - $ref: "#/components/schemas/Prize"
+            - type: "null"
+        balance:
+          type: integer
+          description: Spins left after this spin
+          example: 17
+        createdAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 409
+        title:
+          type: string
+        detail:
+          type: string
+        code:
+          type: string
+          example: NO_SPINS_LEFT
