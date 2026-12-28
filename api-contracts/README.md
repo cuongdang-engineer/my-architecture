@@ -11,6 +11,7 @@ Open http://localhost:8088 and pick a service in the top right list.
 | Contract | Service | Runs at |
 | --- | --- | --- |
 | `specs/lucky-draw.yaml` | `lucky-draw` | http://localhost:8080 |
+| `specs/lucky-draw-lab.yaml` | `lucky-draw` lab dashboard | http://localhost:8087 |
 
 ## Add a contract
 
@@ -22,4 +23,4 @@ Editing an existing file only needs a browser refresh.
 
 ## Call a service from the UI
 
-"Try it out" calls the running service from the browser, so the service must allow the origin `http://localhost:8088` in CORS. `lucky-draw` does.
+"Try it out" calls the running service from the browser, so the service must allow the origin `http://localhost:8088` in CORS. `lucky-draw` and its lab dashboard do.

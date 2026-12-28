@@ -1,0 +1,189 @@
+openapi: 3.1.0
+info:
+  title: Lucky Draw Lab API
+  version: 1.0.0
+  description: Runs test scenarios against lucky-draw and stores the results.
+servers:
+  - url: http://localhost:8087
+paths:
+  /lab/scenarios:
+    get:
+      summary: List the scenarios with their last run
+      operationId: getScenarios
+      responses:
+        "200":
+          description: The scenarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scenario"
+  /lab/runs:
+    get:
+      summary: List the stored runs, newest first
+      operationId: getRuns
+      responses:
+        "200":
+          description: The runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RunSummary"
+    post:
+      summary: Start a scenario
+      operationId: startRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenarioId]
+              properties:
+                scenarioId:
+                  type: string
+                  example: smoke
+      responses:
+        "202":
+          description: The run has started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunStatus"
+        "404":
+          description: The scenario does not exist
+        "409":
+          description: A scenario is already running
+  /lab/runs/current:
+    get:
+      summary: Get the progress of the current or latest run
+      operationId: getStatus
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunStatus"
+  /lab/runs/{runId}:
+    get:
+      summary: Get one stored run
+      operationId: getRun
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The full result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResult"
+        "404":
+          description: The run does not exist
+components:
+  schemas:
+    Scenario:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        requirement: {type: string}
+        description: {type: string}
+        instances: {type: integer}
+        rate: {type: integer}
+        seconds: {type: integer}
+        expectation:
+          type: string
+          enum: [ALL_ANSWERED, FAST_REJECTION, CRASH_SAFE, MEASURE]
+        lastRun:
+          oneOf:
+            - $ref: "#/components/schemas/RunSummary"
+            - type: "null"
+    RunSummary:
+      type: object
+      properties:
+        runId: {type: string}
+        level: {type: string}
+        scenarioId: {type: string}
+        scenarioName: {type: string}
+        startedAt: {type: string, format: date-time}
+        passed: {type: boolean}
+        answeredPerSecond: {type: number}
+        p99Millis: {type: number}
+    RunStatus:
+      type: object
+      properties:
+        running: {type: boolean}
+        phase:
+          type: string
+          enum: [IDLE, PREPARING, WARMING_UP, RUNNING, VERIFYING, DONE, FAILED]
+        scenarioId: {type: [string, "null"]}
+        runId: {type: [string, "null"]}
+        error: {type: [string, "null"]}
+        samples:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sample"
+    RunResult:
+      type: object
+      properties:
+        runId: {type: string}
+        level: {type: string}
+        scenarioId: {type: string}
+        scenarioName: {type: string}
+        instances: {type: integer}
+        rate: {type: integer}
+        seconds: {type: integer}
+        startedAt: {type: string, format: date-time}
+        passed: {type: boolean}
+        failureReasons:
+          type: array
+          items: {type: string}
+        sent: {type: integer, format: int64}
+        answeredPerSecond: {type: number}
+        p50Millis: {type: number}
+        p99Millis: {type: number}
+        outcomes:
+          type: object
+          additionalProperties: {type: integer}
+        peakLockWaiting: {type: integer}
+        lockedQuery: {type: [string, "null"]}
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              invariant: {type: string}
+              passed: {type: boolean}
+              violations:
+                type: array
+                items: {type: string}
+        prizes:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              name: {type: string}
+              stock: {type: integer}
+              awarded: {type: integer}
+              left: {type: integer}
+        samples:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sample"
+    Sample:
+      type: object
+      properties:
+        second: {type: integer}
+        answered: {type: integer}
+        failed: {type: integer}
+        p99Millis: {type: number}
+        lockWaiting: {type: integer}
