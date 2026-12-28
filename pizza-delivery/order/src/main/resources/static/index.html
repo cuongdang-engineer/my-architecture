@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pizza delivery</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #ffe0c4;
+    --panel: #fffaf1;
+    --ink: #3b2230;
+    --muted: #75525a;
+    --edge: #3b2230;
+    --rail: #d9a98c;
+    --action: #c4301f;
+    --action-low: #8c1f1a;
+    --done: #2c7540;
+    --danger: #b0241b;
+    --warn: #8a4a00;
+    --warn-fill: #f3a51f;
+    --focus: #1c5fa8;
+    --zoom: 3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1e1528;
+      --panel: #2c2039;
+      --ink: #ffeeda;
+      --muted: #cdb3bf;
+      --edge: #705379;
+      --rail: #54405f;
+      --action: #cf3a27;
+      --action-low: #7d1f1c;
+      --done: #86cf7c;
+      --danger: #ff8d79;
+      --warn: #ffc354;
+      --warn-fill: #ffc354;
+      --focus: #8cc8ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 1rem/1.5 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  canvas { display: block; image-rendering: pixelated; }
+  .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #awning { height: 48px; background-size: 64px 48px; background-repeat: repeat-x; background-position: center top; image-rendering: pixelated; }
+  main { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { margin: 0 0 1rem; }
+  h2 { font-size: 1.35rem; line-height: 1.25; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  .lead { color: var(--muted); margin-bottom: 1.5rem; max-width: 34ch; }
+  .pixel-frame { margin: 4px; box-shadow: 0 -4px var(--edge), 0 4px var(--edge), -4px 0 var(--edge), 4px 0 var(--edge); }
+
+  form { display: grid; gap: 1.1rem; }
+  .field { display: grid; gap: .5rem; }
+  label { font-weight: 650; font-size: .95rem; }
+  select { font: inherit; color: inherit; background: var(--panel); border: 0; border-radius: 0; min-height: 44px; padding: 0 .75rem; }
+  select:disabled { opacity: .6; }
+  button {
+    font: inherit; font-weight: 750; font-size: 1.15rem; color: #fff; cursor: pointer;
+    min-height: 56px; padding: 0 1.5rem; border: 0; border-radius: 0;
+    background: linear-gradient(var(--action-low), var(--action-low)) bottom / 100% 6px no-repeat var(--action);
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(2px); }
+  button[aria-disabled="true"] { cursor: progress; opacity: .75; }
+  :focus-visible { outline: 4px solid var(--focus); outline-offset: 7px; }
+  .notice { color: var(--warn); font-weight: 600; }
+  .notice::before { content: "! "; font-weight: 900; }
+
+  #ticket {
+    position: sticky; top: 4px; z-index: 2; margin-block: 1.75rem 0;
+    background: var(--panel); padding: .7rem .9rem;
+  }
+  .ticket-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem 1rem; }
+  #order-status { font-weight: 700; }
+  #order-status svg { width: .8em; height: .8em; margin-right: .4em; }
+  .status-delivered { color: var(--done); }
+  .status-cancelling { color: var(--warn); }
+  .status-cancelled { color: var(--danger); }
+
+  #empty { margin-top: 2.25rem; }
+  #empty h2 { margin-top: 1.25rem; }
+  #empty p { color: var(--muted); margin-top: .35rem; max-width: 44ch; }
+
+  #timeline { list-style: none; margin: 1.75rem 0 0; padding: 0; }
+  .step { position: relative; padding: 0 0 2rem 44px; scroll-margin-block: 7rem 2rem; }
+  .step::before {
+    content: ""; position: absolute; left: 12px; top: 14px; bottom: -14px; width: 4px;
+    background: repeating-linear-gradient(var(--rail) 0 6px, transparent 6px 12px);
+  }
+  .step.reached::before { background: var(--done); }
+  .step.failure::before, .step.compensation::before { background: var(--warn-fill); }
+  .step:last-child::before { display: none; }
+  .dot {
+    position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--page); color: var(--rail); border: 4px solid var(--rail);
+  }
+  .dot svg { width: 14px; height: 14px; }
+  .reached .dot { background: var(--done); border-color: var(--done); color: var(--page); }
+  .failure .dot { background: var(--danger); border-color: var(--danger); color: var(--page); }
+  .compensation .dot { background: var(--warn-fill); border-color: var(--warn-fill); color: #3b2230; }
+  .awaited .dot { background: var(--page); border-color: var(--done); color: var(--done); }
+  .compensation.awaited .dot { border-color: var(--warn-fill); color: var(--warn); }
+  .scene { width: calc(var(--columns) * var(--zoom) * 1px); height: calc(var(--rows) * var(--zoom) * 1px); }
+  .caption { margin-top: .6rem; font-weight: 600; }
+  .state { font-weight: 500; color: var(--muted); }
+  .reason { font-weight: 500; }
+  .failure .caption { color: var(--danger); }
+  .compensation .caption, .compensation .state { color: var(--warn); }
+  .future { --zoom: 2; }
+  .future .scene { opacity: .38; filter: grayscale(.75); }
+  .future .caption { color: var(--muted); font-weight: 500; }
+  .awaited .scene { opacity: .6; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .awaited .scene { animation: breathe 1.9s ease-in-out infinite; }
+    .awaited .dot { animation: ring 1.9s ease-in-out infinite; }
+    .arrived { animation: land .35s steps(4) both; }
+    @keyframes breathe { 50% { opacity: .88; } }
+    @keyframes ring { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 28%, transparent); } }
+    @keyframes land { from { transform: translateY(-8px); } }
+  }
+  @media (min-width: 30rem) {
+    :root { --zoom: 4; }
+    .step { padding-left: 60px; }
+  }
+  @media (min-width: 30rem) and (max-width: 55.99rem) {
+    form { grid-template-columns: 1fr 1fr; align-items: end; }
+    #order-notice { grid-column: 1 / -1; }
+  }
+  @media (min-width: 56rem) {
+    main { display: grid; grid-template-columns: 19rem 1fr; column-gap: 5rem; align-items: start; padding-top: 2.5rem; }
+    #counter { position: sticky; top: 2rem; }
+    #ticket { margin-top: 4px; }
+    #empty { margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="awning" aria-hidden="true"></div>
+<main>
+  <section id="counter" aria-label="Order">
+    <h1><canvas id="sign" aria-hidden="true"></canvas><span class="hidden-text">Pizza delivery</span></h1>
+    <p class="lead">One pepperoni pizza and one ice tea, followed event by event from the order to your door.</p>
+    <form id="order-form">
+      <button id="place" class="pixel-frame" type="submit">Place an order</button>
+      <div class="field">
+        <label for="failure">Simulate a failure</label>
+        <select id="failure" class="pixel-frame">
+          <option value="NONE">None</option>
+          <option value="PAYMENT">Payment is declined</option>
+          <option value="KITCHEN">Kitchen rejects the order</option>
+          <option value="DELIVERY">Nobody is home</option>
+        </select>
+      </div>
+      <p id="order-notice" class="notice" role="status" hidden></p>
+    </form>
+  </section>
+  <section id="progress" aria-label="Progress">
+    <div id="ticket" class="pixel-frame" hidden>
+      <div class="ticket-line">
+        <h2 id="order-number"></h2>
+        <span id="order-status"></span>
+        <span id="order-total"></span>
+      </div>
+      <p id="poll-notice" class="notice" role="status" hidden></p>
+    </div>
+    <div id="empty">
+      <canvas id="empty-scene" class="scene pixel-frame" aria-hidden="true"></canvas>
+      <h2 id="empty-title"></h2>
+      <p id="empty-text"></p>
+    </div>
+    <ol id="timeline" hidden></ol>
+  </section>
+  <p id="announcer" class="hidden-text" aria-live="polite"></p>
+</main>
+<script>
+  const POLL_MILLIS = 1000;
+  const REQUEST_TIMEOUT_MILLIS = 5000;
+  const FRAME_MILLIS = 140;
+  const STILL_FRAME = 1000;
+  const PENDING_KEY = "pizza-delivery.pending-order";
+  const DELIVERY_ADDRESS = "12 Basil Street, Apartment 3";
+  const UNREACHABLE_TEXT = "We could not reach the pizzeria. Try again: it stays one order, even if the first try got through.";
+  const FINAL_STATUSES = ["DELIVERED", "CANCELLED"];
+
+  const STEPS = ["OrderReceived", "PaymentAuthorized", "KitchenAccepted", "PreparationStarted",
+    "PizzaPrepared", "DeliveryStarted", "OrderDelivered"];
+  const COMPENSATIONS = {
+    PaymentFailed: [],
+    KitchenRejected: ["PaymentRefunded"],
+    DeliveryFailed: ["PaymentRefunded", "PizzaDiscarded"]
+  };
+  const LABELS = {
+    OrderReceived: "Order received",
+    PaymentAuthorized: "Payment taken",
+    KitchenAccepted: "Sending instructions to the kitchen",
+    PreparationStarted: "Preparing your pizza",
+    PizzaPrepared: "Collecting your order",
+    DeliveryStarted: "Delivering your order",
+    OrderDelivered: "Order is delivered",
+    PaymentFailed: "Payment declined",
+    KitchenRejected: "The kitchen rejected the order",
+    DeliveryFailed: "Delivery failed",
+    PaymentRefunded: "Payment refunded",
+    PizzaDiscarded: "Pizza discarded"
+  };
+  const STATUSES = {
+    IN_PROGRESS: { text: "In progress", glyph: "waiting" },
+    DELIVERED: { text: "Delivered", glyph: "check" },
+    CANCELLING: { text: "Cancelling", glyph: "undo" },
+    CANCELLED: { text: "Cancelled", glyph: "cross" }
+  };
+
+  const GLYPHS = {
+    check: ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#....", "......."],
+    cross: ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"],
+    undo: ["..#....", ".##....", "######.", ".##..##", "..#...#", ".....##", ".#####."],
+    waiting: [".......", ".......", ".......", "#..#..#", ".......", ".......", "......."],
+    none: []
+  };
+
+  const LETTERS = {
+    A: "25755", B: "65656", C: "34443", D: "65556", E: "74647", F: "74644", G: "34553", H: "55755", I: "72227",
+    J: "11152", K: "55655", L: "44447", M: "57755", N: "65555", O: "75557", P: "65644", Q: "25563", R: "65655",
+    S: "34216", T: "72222", U: "55557", V: "55552", W: "55775", X: "55255", Y: "55222", Z: "71247",
+    0: "75557", 1: "26227", 2: "61247", 3: "61216", 4: "55711", 5: "74616", 6: "34757", 7: "71244",
+    8: "75757", 9: "75716", ".": "00004", "-": "00700"
+  };
+
+  const COLOURS = {
+    outline: "#3a2030", white: "#fffaf0", paper: "#fff3dc", paperShade: "#e6cfae", grey: "#a49a9c",
+    red: "#d93f2c", redDark: "#a12a28", redLight: "#f2705a", cheese: "#fbcb55", cheeseDark: "#eaa236", cheeseLight: "#ffe590",
+    crust: "#d18a43", crustDark: "#99562b", crustLight: "#eab067", orange: "#f3812b",
+    green: "#5da84c", greenDark: "#367040", greenLight: "#9bd06b",
+    wood: "#b8713f", woodDark: "#864a2e", woodLight: "#d99559",
+    card: "#dba566", cardDark: "#b27c46", cardLight: "#efc58b",
+    steel: "#a9b7c4", steelDark: "#6b7a8c", steelLight: "#dfe8ee", slate: "#46425c", slateDark: "#2f2a42",
+    blue: "#2f86b8", blueDark: "#1f5c8a", blueLight: "#79c4e0", tea: "#c8692a", teaLight: "#e8984a", teaDark: "#95451f",
+    gold: "#f9c440", goldDark: "#c98420", goldLight: "#ffe88f", skin: "#eeb283", skinDark: "#cc8759",
+    brick: "#c2583f", brickDark: "#a4442f", brickLight: "#d87452", mortar: "#7d3529", stone: "#cbb9a4", stoneDark: "#96816f",
+    soot: "#2a1520", ember: "#5a1f1c"
+  };
+  const DAY = {
+    wall: "#ffc48c", wallShade: "#fab57a", mint: "#a9dcc3", mintShade: "#98cfb5", sky: "#a5dcee", skyLow: "#d6f0ee",
+    kitchen: "#ffe3a6", kitchenShade: "#f6d08a", rose: "#f9b5a2", roseShade: "#f2a591", far: "#8cc3cf", near: "#e99a78",
+    window: "#fff0b8", windowOff: "#b9674f", road: "#8d8394", roadLine: "#f7ecd6", kerb: "#d9ccc0", desk: "#c98452", deskShade: "#bb7646",
+    warning: "#f5a893", warningShade: "#ec9883", undo: "#ffd98a", undoShade: "#f6ca70", night: false
+  };
+  const NIGHT = {
+    wall: "#5a3a5c", wallShade: "#523355", mint: "#2f5560", mintShade: "#294c57", sky: "#282a55", skyLow: "#46407a",
+    kitchen: "#5d3f4b", kitchenShade: "#533644", rose: "#65405f", roseShade: "#5b3856", far: "#373869", near: "#4b3560",
+    window: "#ffd66b", windowOff: "#33264a", road: "#3c3650", roadLine: "#b9a9b4", kerb: "#6b6080", desk: "#6d4646", deskShade: "#623d3f",
+    warning: "#6a3040", warningShade: "#5f2938", undo: "#644a34", undoShade: "#5a412d", night: true
+  };
+
+  const SPRITES = {
+    pepperoni: ["..RRRR..", ".RrrrlR.", "RrlrrrrR", "RrrrrlrR", ".RrlrrR.", "..RRRR.."],
+    leaf: ["..GG.", ".GgLG", "GgLgG", "GGgG.", ".G..."],
+    bell: [
+      ".....kk.....", ".....yk.....", "...kkkkkk...", "..kYyyyyok..", ".kYyyyyyyok.", ".kYyyyyyyok.",
+      "kYyyyyyyyyok", "kyyyyyyyyook", "kkkkkkkkkkkk", ".kDDDDDDDDk.", ".kkkkkkkkkk."],
+    basil: [
+      ".....GG.......", "..GGGgLG.GGG..", ".GgLGgLGGgLgG.", ".GggLGgGgLggG.", "..GGgLgLgGGG..", ".GgLGgLgGgLgG.",
+      ".GggGGgGGggGG.", "..GGG.G..GG...", "......G.......", ".kkkkkkkkkkk..", ".kooooooooRk..", ".kkkkkkkkkkk..",
+      "..koooooRRk...", "..koooooRRk...", "...koooRRk....", "...kkkkkkk...."],
+    coin: ["..kkkkkk..", ".kYYyyyok.", "kYyyookyok", "kYyokkyyok", "kYyookyyok", "kYyykkoyok", "kYyokkyyok", ".kyyyyook.", "..kkkkkk.."],
+    slice: [
+      "...kkkkkkkkkkkkkk...", ".kkbbbbbbbbbbbbbbkk.", "kbbBBbbbbbbbbBBbbbbk", "kBBrrrrrrrrrrrrrrBBk", ".kryyyyyyyyyyyyyyrk.",
+      "..kyyRRRyyyyyyLyyk..", "..kyRrrrRyyyRRRyyk..", "...kyRRRyyyRrrrRk...", "...kyyyyyyyyRRRyk...", "....kyyLyyyyyyyk....",
+      "....kyyyyRRRyyyk....", ".....kyyRrrrRyk.....", ".....kyyyRRRyyk.....", "......kyyyyyyk......", "......kyyLyyyk......",
+      ".......kyyyyk.......", ".......kyyyyk.......", "........kyyk........", "........kyyk........", ".........kk........."],
+    bottle: [
+      "....kkkkkk....", "....kRrrrk....", "....kRrrrk....", "....kkkkkk....", ".....kcck.....", ".....kcwk.....", ".....kcwk.....",
+      ".....kttk.....", "....kttTtk....", "...ktwttTtk...", "..ktwttttTtk..", ".ktwtttttTTtk.", ".ktwtttttTTtk.", ".ktwtttttTTtk.",
+      ".kkkkkkkkkkkk.", ".kWWWWWWWWWWk.", ".kWWyyyyyWWWk.", ".kWyyYYYyyWWk.", ".kWyYyYyYyWWk.", ".kWyYYyYYyWWk.", ".kWyYyYyYyWWk.",
+      ".kWyyYYYyyWWk.", ".kWWyyyyyWWWk.", ".kWWWWWWWWWWk.", ".kggggggggggk.", ".kkkkkkkkkkkk.", ".ktwtttttTTtk.", ".ktwtttttTTtk.",
+      ".ktwtttttTTtk.", ".ktwtttttTTtk.", ".ktttttttTTtk.", ".kTttttttTTTk.", "..kTTTTTTTTk..", "...kkkkkkkk..."],
+    cross: ["kkkkk...kkkkk", "kwwwkk.kkwwwk", "kwwwwkkkwwwwk", "kkwwwwkwwwwkk", ".kkwwwwwwwkk.", "..kkwwwwwkk..", "...kwwwwwk...",
+      "..kkwwwwwkk..", ".kkwwwwwwwkk.", "kkwwwwkwwwwkk", "kwwwwkkkwwwwk", "kwwwkk.kkwwwk", "kkkkk...kkkkk"]
+  };
+  const SPRITE_COLOURS = {
+    k: "outline", r: "red", R: "redDark", l: "redLight", g: "green", G: "greenDark", L: "greenLight", y: "cheese", Y: "cheeseLight",
+    o: "cheeseDark", D: "goldDark", b: "crustLight", B: "crust", w: "white", W: "paper", t: "tea", T: "teaDark", c: "blueLight"
+  };
+
+  function createPainter(canvas, columns, rows) {
+    canvas.width = columns;
+    canvas.height = rows;
+    const context = canvas.getContext("2d");
+
+    function box(x, y, width, height, colour) {
+      context.fillStyle = COLOURS[colour] || colour;
+      context.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+    }
+
+    function framedBox(x, y, width, height, fill, line = "outline") {
+      box(x + 1, y, width - 2, height, line);
+      box(x, y + 1, width, height - 2, line);
+      box(x + 1, y + 1, width - 2, height - 2, fill);
+    }
+
+    function disc(centreX, centreY, radiusX, radiusY, colour, untilY = Infinity) {
+      for (let y = Math.ceil(centreY - radiusY); y <= Math.min(centreY + radiusY, untilY); y++) {
+        const half = radiusX * Math.sqrt(Math.max(0, 1 - ((y - centreY) / (radiusY + .3)) ** 2));
+        const left = Math.ceil(centreX - half);
+        box(left, y, Math.floor(centreX + half) - left + 1, 1, colour);
+      }
+    }
+
+    function line(fromX, fromY, toX, toY, colour, size = 1) {
+      const length = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY), 1);
+      for (let index = 0; index <= length; index++) {
+        const x = fromX + (toX - fromX) * index / length - (size - 1) / 2;
+        const y = fromY + (toY - fromY) * index / length - (size - 1) / 2;
+        box(x, y, size, size, colour);
+      }
+    }
+
+    function trapezoid(top, bottom, topLeft, topRight, bottomLeft, bottomRight, colour) {
+      for (let y = top; y <= bottom; y++) {
+        const share = (y - top) / Math.max(1, bottom - top);
+        const left = Math.round(topLeft + (bottomLeft - topLeft) * share);
+        const right = Math.round(topRight + (bottomRight - topRight) * share);
+        box(left, y, right - left + 1, 1, colour);
+      }
+    }
+
+    function sprite(name, x, y, replacements = {}) {
+      SPRITES[name].forEach((row, rowIndex) => [...row].forEach((symbol, column) => {
+        if (symbol !== ".") box(x + column, y + rowIndex, 1, 1, replacements[symbol] || SPRITE_COLOURS[symbol]);
+      }));
+    }
+
+    function measureText(text) {
+      return [...text].reduce((width, letter) => width + (letter === "." ? 2 : 4), -1);
+    }
+
+    function writeText(text, x, y, colour, size = 1) {
+      for (const letter of text) {
+        [...(LETTERS[letter] || "00000")].forEach((bits, row) => {
+          for (let column = 0; column < 3; column++) {
+            if (Number(bits) & (4 >> column)) box(x + column * size, y + row * size, size, size, colour);
+          }
+        });
+        x += (letter === "." ? 2 : 4) * size;
+      }
+    }
+
+    return { columns, rows, box, framedBox, disc, line, trapezoid, sprite, measureText, writeText };
+  }
+
+  function pickNoise(first, second) {
+    const value = Math.sin(first * 127.1 + second * 311.7) * 43758.5453;
+    return value - Math.floor(value);
+  }
+
+  function paintWall(painter, colour, shade) {
+    painter.box(0, 0, painter.columns, painter.rows, colour);
+    for (let x = 0; x < painter.columns; x += 12) painter.box(x, 0, 6, painter.rows, shade);
+  }
+
+  function paintTiles(painter, colour, shade) {
+    painter.box(0, 0, painter.columns, painter.rows, colour);
+    for (let y = 7; y < painter.rows; y += 8) painter.box(0, y, painter.columns, 1, shade);
+    for (let x = 7; x < painter.columns; x += 8) painter.box(x, 0, 1, painter.rows, shade);
+  }
+
+  function paintCounter(painter, top) {
+    painter.box(0, top, painter.columns, painter.rows - top, "wood");
+    painter.box(0, top, painter.columns, 1, "outline");
+    painter.box(0, top + 1, painter.columns, 2, "woodLight");
+    for (let x = 5; x < painter.columns; x += 19) painter.box(x, top + 6, 11, 1, "woodDark");
+    for (let x = 14; x < painter.columns; x += 23) painter.box(x, top + 9, 8, 1, "woodDark");
+  }
+
+  function paintSteam(painter, x, y, frame) {
+    for (let row = 0; row < 9; row++) {
+      const sway = Math.round(Math.sin((row + frame) * .9) * 1.4);
+      painter.box(x + sway, y + row, row > 6 || row < 2 ? 1 : 2, 1, "white");
+    }
+  }
+
+  function paintPizza(painter, x, y, radiusX, radiusY, toppings) {
+    painter.disc(x, y + 1.5, radiusX + 1, radiusY + 1, "outline");
+    painter.disc(x, y + 1, radiusX, radiusY, "crustDark");
+    painter.disc(x, y, radiusX, radiusY, "crust");
+    painter.disc(x, y - .6, radiusX - 1, radiusY - 1, "crustLight");
+    painter.disc(x, y, radiusX - 3.5, radiusY - 2.5, "redDark");
+    painter.disc(x, y + .4, radiusX - 4.5, radiusY - 3.2, "cheese");
+    for (let index = 0; index < radiusX * 2.4; index++) {
+      const angle = pickNoise(index, 1) * Math.PI * 2;
+      const distance = Math.sqrt(pickNoise(index, 2)) * .92;
+      const width = 2 + Math.floor(pickNoise(index, 3) * 3);
+      painter.box(x + Math.cos(angle) * (radiusX - 8) * distance, y + Math.sin(angle) * (radiusY - 5) * distance,
+        width, 1, index % 3 ? "cheeseLight" : "cheeseDark");
+    }
+    for (const [name, left, top] of toppings) painter.sprite(name, x + left, y + top);
+  }
+
+  function shortenName(name) {
+    const upper = name.toUpperCase();
+    return upper.length <= 8 ? upper : upper.split(" ").pop().slice(0, 8);
+  }
+
+  function paintReceipt(painter, theme, frame, order) {
+    paintWall(painter, theme.wall, theme.wallShade);
+    paintCounter(painter, 43);
+    painter.sprite("basil", 4, 30);
+    const rise = Math.max(0, 9 - frame) * 4;
+    const top = 3 + rise;
+    if (top < 39) {
+      painter.box(25, top + 1, 46, 39 - top, "outline");
+      painter.box(26, top + 1, 44, 39 - top, "paper");
+      painter.box(68, top + 1, 2, 39 - top, "paperShade");
+      for (let x = 25; x < 71; x += 4) {
+        painter.box(x, top, 4, 1, "outline");
+        painter.box(x + 1, top, 2, 1, "paper");
+        painter.box(x + 1, top - 1, 2, 1, "outline");
+      }
+      const lines = [];
+      const title = `ORDER ${order.orderNumber}`;
+      lines.push([5, title, 47 - Math.round(painter.measureText(title) / 2), "red"]);
+      order.items.slice(0, 2).forEach((item, index) =>
+        lines.push([14 + index * 7, `${item.quantity} ${shortenName(item.name)}`, 28, "outline"]));
+      const total = (order.totalCents / 100).toFixed(2);
+      lines.push([30, "TOTAL", 28, "outline"], [30, total, 67 - painter.measureText(total), "outline"]);
+      for (const [y, text, x, colour] of lines) if (top - 3 + y < 36) painter.writeText(text, x, top - 3 + y, colour);
+      for (const y of [11, 27]) {
+        if (top - 3 + y < 37) for (let x = 28; x < 67; x += 4) painter.box(x, top - 3 + y, 2, 1, "grey");
+      }
+    }
+    painter.framedBox(18, 37, 60, 15, "slate");
+    painter.box(19, 38, 58, 2, "steelDark");
+    painter.box(23, 39, 50, 1, "outline");
+    painter.box(19, 48, 58, 3, "slateDark");
+    painter.framedBox(23, 43, 15, 4, "slateDark");
+    painter.box(25, 44, 3, 1, "blueLight");
+    painter.box(29, 44, 5, 1, "blueLight");
+    painter.box(64, 43, 3, 3, frame % 6 < 3 ? "greenLight" : "greenDark");
+    painter.box(70, 43, 3, 3, "red");
+    painter.sprite("bell", 82, 34);
+  }
+
+  function paintCard(painter, x, y, fill, shade, light) {
+    painter.framedBox(x, y, 40, 26, fill);
+    painter.trapezoid(y + 1, y + 24, x + 27, x + 38, x + 15, x + 38, shade);
+    painter.box(x + 2, y + 1, 36, 1, light);
+    painter.box(x + 1, y + 2, 1, 21, light);
+    painter.framedBox(x + 4, y + 7, 9, 7, "gold");
+    painter.box(x + 8, y + 8, 1, 5, "goldDark");
+    painter.box(x + 5, y + 10, 7, 1, "goldDark");
+    for (let group = 0; group < 4; group++) {
+      for (let digit = 0; digit < 3; digit++) painter.box(x + 4 + group * 8 + digit * 2, y + 17, 1, 2, "white");
+    }
+    painter.box(x + 4, y + 21, 13, 1, light);
+    painter.box(x + 27, y + 4, 9, 2, "crustLight");
+    painter.trapezoid(y + 6, y + 11, x + 28, x + 34, x + 31, x + 31, "cheese");
+    painter.box(x + 30, y + 6, 2, 2, "red");
+  }
+
+  function paintPayment(painter, theme, frame) {
+    paintWall(painter, theme.mint, theme.mintShade);
+    paintCounter(painter, 45);
+    const nudge = frame % 14 < 4 ? 1 : 0;
+    paintCard(painter, 5 + nudge, 10, "blue", "blueDark", "blueLight");
+    const wave = Math.floor(frame / 2) % 5;
+    [[49, 3], [52, 5], [55, 7]].forEach(([x, half], index) => {
+      const colour = frame === STILL_FRAME || wave > index ? "white" : theme.mintShade;
+      painter.box(x, 23 - half + 1, 1, half * 2 - 1, colour);
+      painter.box(x - 1, 23 - half, 1, 1, colour);
+      painter.box(x - 1, 23 + half, 1, 1, colour);
+    });
+    painter.box(66, 1, 18, 7, "outline");
+    painter.box(67, 1, 16, 6, "paper");
+    painter.box(70, 2, 9, 1, "grey");
+    painter.box(70, 4, 6, 1, "grey");
+    painter.framedBox(60, 6, 30, 46, "steel");
+    painter.box(62, 7, 26, 1, "steelLight");
+    painter.box(61, 8, 1, 41, "steelLight");
+    painter.box(87, 8, 2, 43, "steelDark");
+    painter.box(62, 49, 26, 2, "steelDark");
+    painter.framedBox(64, 10, 21, 15, "greenDark");
+    painter.box(65, 11, 19, 13, "greenLight");
+    painter.line(70, 17, 73, 20, "greenDark", 2);
+    painter.line(73, 20, 79, 14, "greenDark", 2);
+    for (let row = 0; row < 4; row++) {
+      for (let column = 0; column < 3; column++) {
+        const colour = row === 3 ? ["red", "gold", "green"][column] : "white";
+        painter.box(65 + column * 7, 28 + row * 5, 5, 4, "outline");
+        painter.box(65 + column * 7, 28 + row * 5, 5, 3, colour);
+      }
+    }
+    painter.sprite("coin", 14, 42);
+    painter.sprite("coin", 27, 44);
+    painter.sprite("coin", 20, 38);
+  }
+
+  function paintMeal(painter, theme, frame) {
+    paintTiles(painter, theme.kitchen, theme.kitchenShade);
+    painter.box(0, 3, 96, 3, "steelDark");
+    painter.box(0, 3, 96, 1, "steelLight");
+    for (let y = 30; y < 56; y++) {
+      for (let x = 0; x < 96; x += 4) {
+        const shades = (Math.floor(x / 4) % 2) + (Math.floor((y - 30) / 4) % 2);
+        painter.box(x, y, 4, 1, ["paper", "redLight", "red"][shades]);
+      }
+    }
+    painter.box(0, 29, 96, 1, "outline");
+    const sway = Math.round(Math.sin(frame * .5) * .8);
+    [[6, 0], [53, 1]].forEach(([x, extra]) => {
+      const shift = frame === STILL_FRAME ? 0 : sway * (extra ? -1 : 1);
+      painter.framedBox(x + shift, 5, 13, 15 + extra, "paper");
+      painter.box(x + 4, 2, 5, 5, "outline");
+      painter.box(x + 5, 3, 3, 3, "red");
+      painter.box(x + 2 + shift, 9, 9, 1, "grey");
+      painter.box(x + 2 + shift, 12, 7, 1, "grey");
+      painter.box(x + 2 + shift, 15, 8, 1, "red");
+    });
+    painter.disc(36, 37.5, 34, 16.5, "outline");
+    painter.disc(36, 36.5, 33, 16.5, "woodDark");
+    painter.disc(36, 35.5, 33, 16.5, "woodLight");
+    paintPizza(painter, 36, 34, 29, 15, [["pepperoni", -18, -7], ["pepperoni", -5, -11], ["pepperoni", 9, -8], ["pepperoni", -12, 2],
+      ["pepperoni", 2, -1], ["pepperoni", 13, 1], ["pepperoni", 0, 6], ["leaf", -9, -4], ["leaf", 7, -3], ["leaf", -4, 5], ["leaf", 10, 6]]);
+    painter.disc(82, 50, 9, 3, "redDark");
+    painter.sprite("bottle", 75, 16);
+    if (frame !== STILL_FRAME) {
+      paintSteam(painter, 28, 9, frame);
+      paintSteam(painter, 42, 8, frame + 3);
+    }
+  }
+
+  function paintFlame(painter, x, bottom, width, height, frame, seed) {
+    [["red", 1, 1], ["orange", .74, .72], ["cheese", .46, .46], ["cheeseLight", .22, .24]].forEach(([colour, wide, tall]) => {
+      const half = width * wide / 2;
+      for (let offset = -Math.floor(half); offset <= half; offset++) {
+        const flicker = .72 + pickNoise(offset + seed, frame === STILL_FRAME ? 3 : frame) * .5;
+        const profile = Math.cos(offset / (half + .6) * Math.PI / 2) ** .8;
+        const tongue = Math.max(1, Math.round(height * tall * profile * flicker));
+        painter.box(x + offset, bottom - tongue, 1, tongue, colour);
+      }
+    });
+  }
+
+  function paintOven(painter, theme, frame) {
+    paintTiles(painter, theme.kitchen, theme.kitchenShade);
+    const glow = frame % 4 < 2;
+    painter.box(40, 0, 16, 9, "outline");
+    painter.box(41, 0, 14, 9, "brick");
+    painter.box(41, 3, 14, 1, "mortar");
+    painter.box(47, 0, 1, 3, "mortar");
+    const top = 5;
+    const bottom = 46;
+    for (let y = top; y <= bottom; y++) {
+      const half = 43 * Math.sqrt(Math.max(0, 1 - ((y - 47) / 42.5) ** 2));
+      const row = Math.floor((y - top) / 5);
+      for (let x = Math.ceil(48 - half); x <= 48 + half; x++) {
+        const edge = Math.abs(x + .5 - 48) > half - 1.4 || y === top;
+        const shifted = x + (row % 2) * 5 + 200;
+        const seam = (y - top) % 5 === 4 || shifted % 10 === 0;
+        const tone = pickNoise(Math.floor(shifted / 10), row);
+        painter.box(x, y, 1, 1, edge ? "outline" : seam ? "mortar" : tone > .72 ? "brickLight" : tone < .28 ? "brickDark" : "brick");
+      }
+    }
+    painter.disc(48, 46, 27, 31, "outline", bottom);
+    for (let y = 16; y <= bottom; y++) {
+      for (let x = 20; x < 77; x++) {
+        const reach = ((x - 48) / 26) ** 2 + ((y - 46) / 30) ** 2;
+        if (reach >= 1) continue;
+        const angle = Math.atan2(46 - y, x - 48) / Math.PI * 11;
+        painter.box(x, y, 1, 1, Math.abs(angle - Math.round(angle)) < .09 ? "stoneDark" : "stone");
+      }
+    }
+    painter.disc(48, 46, 21, 24.5, "outline", bottom);
+    painter.disc(48, 46, 20, 23.5, "soot", bottom);
+    painter.disc(48, 46, glow ? 17 : 16, glow ? 19 : 18, "ember", bottom);
+    paintFlame(painter, 36, 43, 13, 17, frame, 11);
+    paintFlame(painter, 60, 43, 13, 16, frame, 37);
+    paintFlame(painter, 48, 42, 17, 21, frame, 71);
+    painter.box(29, 43, 39, 4, "stoneDark");
+    painter.box(29, 43, 39, 1, "orange");
+    paintPizza(painter, 48, 42, 15, 4.5, []);
+    [[39, 41], [47, 40], [54, 42], [44, 43]].forEach(([x, y]) => painter.box(x, y, 4, 2, "red"));
+    painter.box(0, 47, 96, 9, "outline");
+    painter.box(0, 48, 96, 8, "stone");
+    painter.box(0, 48, 96, 1, "paper");
+    painter.box(0, 53, 96, 3, "stoneDark");
+    painter.box(41, 47, 14, 3, "wood");
+    painter.box(41, 47, 14, 1, "woodLight");
+    painter.box(46, 50, 5, 6, "wood");
+    painter.box(46, 50, 1, 6, "woodLight");
+    painter.box(45, 50, 1, 6, "outline");
+    painter.box(51, 50, 1, 6, "outline");
+  }
+
+  function paintParcel(painter, theme, frame) {
+    paintWall(painter, theme.rose, theme.roseShade);
+    paintCounter(painter, 42);
+    painter.trapezoid(2, 25, 14, 65, 9, 70, "outline");
+    painter.trapezoid(3, 24, 15, 64, 10, 69, "cardLight");
+    painter.trapezoid(3, 5, 15, 64, 14, 65, "card");
+    painter.framedBox(23, 8, 34, 13, "red", "redDark");
+    painter.writeText("PIZZA", 31, 12, "paper");
+    painter.box(26, 10, 28, 1, "redLight");
+    painter.box(26, 18, 28, 1, "redLight");
+    painter.trapezoid(25, 46, 9, 70, 2, 77, "outline");
+    painter.trapezoid(26, 45, 10, 69, 3, 76, "cardDark");
+    painter.trapezoid(27, 44, 13, 66, 7, 72, "card");
+    paintPizza(painter, 39.5, 35, 27, 8, []);
+    [[20, 33], [29, 30], [41, 29], [52, 32], [27, 36], [38, 34], [48, 36], [36, 39]].forEach(([x, y]) => {
+      painter.box(x + 1, y, 4, 3, "redDark");
+      painter.box(x, y + 1, 6, 1, "redDark");
+      painter.box(x + 1, y, 4, 2, "red");
+      painter.box(x + 2, y, 1, 1, "redLight");
+    });
+    [[26, 33], [46, 33], [34, 32], [44, 39], [57, 36]].forEach(([x, y]) => painter.box(x, y, 2, 1, "greenDark"));
+    painter.box(2, 46, 76, 8, "outline");
+    painter.box(3, 46, 74, 7, "card");
+    painter.box(3, 46, 74, 1, "cardLight");
+    painter.box(3, 51, 74, 2, "cardDark");
+    painter.box(32, 48, 16, 1, "cardDark");
+    painter.sprite("bottle", 81, 17);
+    if (frame !== STILL_FRAME) {
+      paintSteam(painter, 18, 13, frame);
+      paintSteam(painter, 61, 12, frame + 4);
+    }
+  }
+
+  function paintStreet(painter, theme, travelled) {
+    painter.box(0, 0, 96, 47, theme.sky);
+    painter.box(0, 24, 96, 23, theme.skyLow);
+    for (let x = 0; x < 96; x += 2) painter.box(x, 23, 1, 1, theme.skyLow);
+    if (theme.night) {
+      for (let star = 0; star < 16; star++) painter.box(pickNoise(star, 5) * 95, pickNoise(star, 6) * 20, 1, 1, "goldLight");
+      painter.disc(82, 9, 6, 6, "goldLight");
+      painter.disc(79, 7, 5, 5, theme.sky);
+    } else {
+      painter.disc(82, 9, 6, 6, "gold");
+      painter.disc(82, 9, 4, 4, "goldLight");
+      [[8, 8], [66, 14]].forEach(([x, y]) => {
+        painter.box(x + 2, y, 7, 2, "white");
+        painter.box(x, y + 2, 13, 2, "white");
+      });
+    }
+    const farShift = Math.floor(travelled / 3) % 48;
+    for (let block = -1; block < 4; block++) {
+      [[0, 14], [13, 20], [25, 11], [36, 17]].forEach(([offset, height]) =>
+        painter.box(block * 48 + offset - farShift, 46 - height, 11, height, theme.far));
+    }
+    const nearShift = travelled % 128;
+    for (let block = 0; block < 3; block++) {
+      [[0, 22, 25], [28, 16, 22], [54, 26, 30], [92, 19, 26]].forEach(([offset, height, width], index) => {
+        const x = block * 128 + offset - nearShift;
+        const top = 45 - height;
+        painter.box(x, top, width, height, theme.near);
+        painter.box(x - 1, top - 2, width + 2, 2, "redDark");
+        for (let row = 0; row < Math.floor((height - 6) / 7); row++) {
+          for (let column = 0; column < Math.floor(width / 7); column++) {
+            const lit = pickNoise(index * 7 + column, row) > .35;
+            painter.box(x + 3 + column * 7, top + 4 + row * 7, 3, 4, lit ? theme.window : theme.windowOff);
+          }
+        }
+      });
+    }
+    painter.box(0, 45, 96, 2, theme.kerb);
+    painter.box(0, 47, 96, 9, theme.road);
+    for (let x = -(travelled * 2 % 16); x < 96; x += 16) painter.box(x, 53, 8, 1, theme.roadLine);
+  }
+
+  function paintWheel(painter, x, y, angle) {
+    painter.disc(x, y, 8.8, 8.6, "outline");
+    painter.disc(x, y, 7, 7, "steelLight");
+    painter.disc(x, y, 6, 6, "steel");
+    for (let spoke = 0; spoke < 3; spoke++) {
+      const turn = angle + spoke * Math.PI / 3;
+      painter.line(x - Math.cos(turn) * 6, y - Math.sin(turn) * 6, x + Math.cos(turn) * 6, y + Math.sin(turn) * 6, "white");
+    }
+    painter.disc(x, y, 1, 1, "outline");
+  }
+
+  function paintBicycle(painter, theme, frame) {
+    const travelled = frame === STILL_FRAME ? 14 : frame * 2;
+    const angle = travelled * .22;
+    paintStreet(painter, theme, travelled);
+    if (theme.night) {
+      for (let x = 74; x < 96; x++) {
+        const half = (x - 72) * .3;
+        for (let y = Math.ceil(28 - half * .4); y < 30 + half; y++) if ((x + y) % 2 === 0) painter.box(x, y, 1, 1, "goldLight");
+      }
+    }
+    painter.box(18, 51, 60, 1, theme.night ? "outline" : "slate");
+    const pedalX = Math.cos(angle) * 4;
+    const pedalY = Math.sin(angle) * 4;
+    const drawLeg = (direction, colour, shoe) => {
+      const footX = 45 + pedalX * direction;
+      const footY = 42 + pedalY * direction;
+      const kneeX = 52 + pedalX * direction * .4;
+      const kneeY = 31 + pedalY * direction * .5;
+      painter.line(41, 24, kneeX, kneeY, "outline", 6);
+      painter.line(kneeX, kneeY, footX, footY - 1, "outline", 5);
+      painter.line(41, 24, kneeX, kneeY, colour, 4);
+      painter.line(kneeX, kneeY, footX, footY - 1, colour, 3);
+      painter.box(footX - 2, footY - 1, 6, 3, "outline");
+      painter.box(footX - 1, footY - 1, 4, 2, shoe);
+    };
+    drawLeg(-1, "blueDark", "grey");
+    paintWheel(painter, 29, 42, angle);
+    paintWheel(painter, 66, 42, angle);
+    const bars = [[29, 42, 45, 42], [29, 42, 41, 29], [41, 29, 45, 42], [41, 30, 60, 29], [45, 42, 60, 31], [59, 25, 66, 42]];
+    bars.forEach(([fromX, fromY, toX, toY]) => painter.line(fromX, fromY, toX, toY, "outline", 4));
+    bars.forEach(([fromX, fromY, toX, toY]) => painter.line(fromX, fromY, toX, toY, "green", 2));
+    painter.disc(45, 42, 2, 2, "steelDark");
+    painter.box(36, 26, 10, 3, "outline");
+    painter.box(58, 22, 8, 3, "outline");
+    painter.box(64, 24, 5, 5, "outline");
+    painter.box(66, 25, 3, 3, "goldLight");
+    painter.box(18, 30, 22, 2, "outline");
+    painter.framedBox(13, 10, 23, 20, "red");
+    painter.box(14, 11, 21, 2, "redLight");
+    painter.box(14, 26, 21, 3, "redDark");
+    painter.disc(24, 20, 5.5, 5.5, "paper");
+    painter.trapezoid(17, 24, 20, 28, 24, 24, "cheese");
+    painter.box(20, 16, 9, 1, "crust");
+    painter.box(22, 18, 2, 2, "red");
+    painter.box(25, 19, 2, 2, "red");
+    drawLeg(1, "blue", "white");
+    painter.line(41, 23, 48, 13, "outline", 9);
+    painter.line(41, 23, 48, 13, "cheese", 7);
+    painter.line(39, 22, 45, 12, "cheeseDark", 2);
+    painter.line(49, 14, 55, 21, "outline", 5);
+    painter.line(55, 21, 61, 22, "outline", 4);
+    painter.line(49, 14, 55, 21, "cheeseLight", 3);
+    painter.line(55, 21, 61, 22, "skin", 2);
+    painter.disc(53, 7, 5, 5.5, "outline");
+    painter.disc(53, 7, 4, 4.5, "skin");
+    painter.box(49, 7, 2, 4, "skinDark");
+    painter.box(55, 7, 1, 2, "outline");
+    painter.box(54, 10, 3, 1, "redDark");
+    painter.disc(52.5, 4, 6, 4, "outline", 5);
+    painter.disc(52.5, 4, 5, 3, "red", 4);
+    painter.box(57, 4, 4, 2, "outline");
+    painter.box(50, 2, 3, 1, "redLight");
+    if (frame !== STILL_FRAME) {
+      [[2, 18], [5, 25], [1, 35]].forEach(([x, y], index) => painter.box(x + (frame + index) % 3 * 2, y, 7, 1, "white"));
+    }
+  }
+
+  function pickMapColour(column, row) {
+    const river = 8 + Math.sin(column * .13) * 4;
+    if (Math.abs(row - river - column * .12) < 2.6 && column < 42) return "blueLight";
+    if (column === 19 || column === 20 || column === 52 || column === 53 || row === 26 || row === 27) return "white";
+    if (column === 36 || row === 13 && column > 36) return "white";
+    if (column > 56 && row > 29 && row < 37 || column > 3 && column < 17 && row > 17 && row < 24) return (column * 3 + row * 5) % 11 < 2 ? "green" : "greenLight";
+    const blockColumn = column % 8;
+    const blockRow = row % 7;
+    if (blockColumn > 1 && blockColumn < 7 && blockRow > 1 && blockRow < 5 && row > 2) return pickNoise(Math.floor(column / 8), Math.floor(row / 7)) > .5 ? "cardLight" : "paperShade";
+    return "paper";
+  }
+
+  function paintMap(painter, theme, frame) {
+    painter.box(0, 0, 96, 56, theme.desk);
+    for (let y = 6; y < 56; y += 9) painter.box(0, y, 96, 1, theme.deskShade);
+    const panelWidth = 19;
+    const width = panelWidth * 4;
+    const left = 10;
+    const findFold = column => {
+      const inside = column % panelWidth;
+      return 11 + Math.round((Math.floor(column / panelWidth) % 2 ? panelWidth - inside : inside) * .26);
+    };
+    for (let column = -1; column <= width; column++) {
+      const top = findFold(Math.max(0, Math.min(width - 1, column)));
+      painter.box(left + column, top - 1, 1, 42, "outline");
+      painter.box(left + column + 1, top + 41, 1, 2, theme.deskShade);
+      if (column < 0 || column === width) continue;
+      for (let row = 0; row < 40; row++) painter.box(left + column, top + row, 1, 1, pickMapColour(column, row));
+      if (Math.floor(column / panelWidth) % 2) {
+        painter.box(left + column, top, 1, 40, "#6b3a3a26");
+      }
+      if (column && column % panelWidth === 0) painter.box(left + column, top, 1, 40, "#6b3a3a55");
+    }
+    const route = [];
+    for (let row = 33; row >= 27; row--) route.push([10, row]);
+    for (let column = 10; column <= 53; column++) route.push([column, 26]);
+    for (let row = 25; row >= 14; row--) route.push([53, row]);
+    const march = frame === STILL_FRAME ? 0 : frame;
+    route.forEach(([column, row], index) => {
+      if ((index + 600 - march % 6) % 6 < 4) painter.box(left + column, findFold(column) + row, 2, 2, "red");
+    });
+    const shopTop = findFold(10) + 32;
+    painter.disc(left + 10, shopTop + 1, 6, 6, "outline");
+    painter.disc(left + 10, shopTop + 1, 5, 5, "crust");
+    painter.disc(left + 10, shopTop + 1, 4, 4, "cheese");
+    [[7, 0], [11, -1], [9, 3]].forEach(([x, y]) => painter.box(left + x, shopTop + y, 2, 2, "red"));
+    const pinX = left + 53;
+    const pinTip = findFold(53) + 14;
+    const lift = frame === STILL_FRAME ? 0 : [0, 0, 1, 2, 3, 3, 2, 1][frame % 8];
+    painter.disc(pinX, pinTip, 5 - lift * .7, 2, "#3a203088");
+    const drawPin = (grow, colour) => {
+      painter.disc(pinX, pinTip - 19 - lift, 7 + grow, 7 + grow, colour);
+      painter.trapezoid(pinTip - 15 - lift, pinTip - lift + grow, pinX - 6 - grow, pinX + 6 + grow, pinX, pinX, colour);
+    };
+    drawPin(1.4, "outline");
+    drawPin(0, "red");
+    painter.disc(pinX - 2.5, pinTip - 21.5 - lift, 2.5, 2.5, "redLight");
+    painter.disc(pinX, pinTip - 19 - lift, 3, 3, "white");
+  }
+
+  function paintDeclined(painter, theme, frame) {
+    paintWall(painter, theme.warning, theme.warningShade);
+    paintCard(painter, 8, 8, "steel", "steelDark", "steelLight");
+    const crack = [[27, 9], [29, 13], [25, 18], [30, 24], [26, 29], [27, 32]];
+    crack.slice(1).forEach(([x, y], index) => painter.line(crack[index][0], crack[index][1], x, y, "outline", 4));
+    crack.slice(1).forEach(([x, y], index) => painter.line(crack[index][0], crack[index][1], x, y, theme.warning, 2));
+    painter.box(26, 7, 2, 3, theme.warning);
+    painter.box(26, 31, 2, 4, theme.warning);
+    painter.sprite("cross", 43 + (frame % 10 === 1 ? 1 : 0), 22, { w: "red" });
+  }
+
+  function paintRejected(painter, theme) {
+    paintTiles(painter, theme.warning, theme.warningShade);
+    const puffs = [[11, 12, 7], [29, 12, 7], [20, 9, 8]];
+    puffs.forEach(([x, y, radius]) => painter.disc(x, y, radius + 1, radius + 1, "outline"));
+    painter.box(8, 14, 25, 20, "outline");
+    puffs.forEach(([x, y, radius]) => painter.disc(x, y, radius, radius, "white"));
+    painter.box(9, 14, 23, 19, "white");
+    painter.box(28, 16, 4, 17, "paperShade");
+    painter.box(14, 14, 1, 6, "paperShade");
+    painter.box(24, 14, 1, 6, "paperShade");
+    painter.box(9, 21, 23, 1, "paperShade");
+    painter.box(14, 24, 2, 3, "outline");
+    painter.box(24, 24, 2, 3, "outline");
+    painter.box(17, 29, 6, 1, "outline");
+    painter.box(16, 30, 1, 1, "outline");
+    painter.box(23, 30, 1, 1, "outline");
+    painter.line(44, 32, 41, 38, "woodDark", 2);
+    painter.line(56, 32, 59, 38, "woodDark", 2);
+    painter.framedBox(37, 9, 26, 24, "wood");
+    painter.framedBox(39, 11, 22, 20, "slateDark");
+    painter.writeText("SORRY", 41, 14, "paper");
+    painter.line(47, 22, 53, 28, "red", 2);
+    painter.line(53, 22, 47, 28, "red", 2);
+  }
+
+  function paintAbsent(painter, theme) {
+    painter.box(0, 0, 64, 40, theme.near);
+    for (let y = 4; y < 36; y += 5) {
+      for (let x = (y % 2) * 5 - 4; x < 64; x += 11) painter.box(x, y, 7, 1, theme.windowOff);
+    }
+    painter.box(0, 35, 64, 5, theme.kerb);
+    painter.box(0, 35, 64, 1, "outline");
+    painter.framedBox(20, 3, 24, 33, "paper");
+    painter.framedBox(22, 5, 20, 31, "green");
+    painter.box(23, 6, 18, 1, "greenLight");
+    [[25, 8, 14, 14], [25, 25, 6, 9], [33, 25, 6, 9]].forEach(([x, y, width, height]) => {
+      painter.box(x, y, width, height, "greenDark");
+      painter.box(x + 1, y + 1, width - 1, height - 1, "greenLight");
+      painter.box(x + 1, y + 1, width - 2, height - 2, "green");
+    });
+    painter.framedBox(27, 9, 10, 12, "cheeseLight");
+    painter.box(31, 8, 2, 2, "red");
+    painter.box(29, 12, 6, 1, "outline");
+    painter.box(29, 14, 4, 1, "outline");
+    painter.box(29, 17, 6, 1, "red");
+    painter.box(38, 22, 2, 3, "outline");
+    painter.box(38, 22, 2, 2, "gold");
+    painter.box(20, 36, 24, 3, "redDark");
+    painter.box(20, 36, 24, 1, "red");
+    painter.framedBox(46, 28, 17, 5, "card");
+    painter.framedBox(46, 32, 17, 6, "cardLight");
+    painter.box(51, 34, 7, 2, "red");
+    painter.framedBox(4, 9, 12, 14, "paper");
+    painter.box(6, 11, 8, 10, "slateDark");
+    painter.box(9, 11, 2, 10, "paper");
+    painter.box(6, 15, 8, 1, "paper");
+    painter.box(3, 23, 14, 2, "outline");
+  }
+
+  function paintRefund(painter, theme, frame) {
+    paintWall(painter, theme.undo, theme.undoShade);
+    const shift = frame === STILL_FRAME ? 0 : [0, 0, 1, 1, 2, 2, 1, 1][frame % 8];
+    painter.disc(36, 21, 15, 15, "outline");
+    painter.disc(36, 21, 14, 14, "goldDark");
+    painter.disc(35, 20, 13, 13, "gold");
+    painter.disc(35.5, 20.5, 10, 10, "goldDark");
+    painter.disc(36, 21, 9.5, 9.5, "gold");
+    [[34, 13, 4, 2], [31, 15, 10, 2], [31, 17, 3, 2], [32, 19, 8, 2], [38, 21, 3, 3], [31, 24, 10, 2], [34, 26, 4, 2]]
+      .forEach(([x, y, width, height]) => painter.box(x, y, width, height, "outline"));
+    painter.line(26, 12, 29, 9, "goldLight", 2);
+    const drawArrow = (size, colour) => {
+      for (let turn = 0; turn <= 24; turn++) {
+        const angle = -Math.PI * .28 - turn / 24 * Math.PI * .72;
+        painter.disc(36 + Math.cos(angle) * 22 - shift, 24 + Math.sin(angle) * 18, size, size, colour);
+      }
+      const grow = size > 1.6 ? 1.5 : 0;
+      painter.trapezoid(24 - Math.round(grow), 33 + Math.round(grow), 6 - grow * 1.6 - shift, 22 + grow * 1.6 - shift, 14 - shift, 14 - shift, colour);
+    };
+    drawArrow(2.6, "outline");
+    drawArrow(1.4, "greenLight");
+  }
+
+  function paintDiscarded(painter, theme, frame) {
+    paintTiles(painter, theme.undo, theme.undoShade);
+    const drop = frame === STILL_FRAME ? 0 : [0, 0, 1, 2, 3, 2, 1, 0][frame % 8];
+    painter.box(0, 35, 64, 5, theme.kerb);
+    painter.sprite("slice", 22, 1 + drop);
+    painter.trapezoid(18, 37, 17, 47, 20, 44, "outline");
+    painter.trapezoid(20, 36, 19, 45, 21, 43, "steel");
+    painter.trapezoid(20, 36, 40, 45, 39, 43, "steelDark");
+    [25, 31, 37].forEach(x => painter.box(x, 23, 1, 11, "steelDark"));
+    [26, 32].forEach(x => painter.box(x, 23, 1, 11, "steelLight"));
+    painter.framedBox(15, 17, 34, 4, "steelLight");
+    painter.line(50, 14, 59, 34, "outline", 5);
+    painter.line(50, 14, 59, 34, "steel", 3);
+    painter.line(56, 22, 59, 21, "outline", 2);
+    [[8, 30], [11, 33], [5, 34]].forEach(([x, y]) => painter.box(x, y, 2, 1, "crust"));
+  }
+
+  const SCENES = {
+    OrderReceived: { columns: 96, rows: 56, paint: paintReceipt },
+    PaymentAuthorized: { columns: 96, rows: 56, paint: paintPayment },
+    KitchenAccepted: { columns: 96, rows: 56, paint: paintMeal },
+    PreparationStarted: { columns: 96, rows: 56, paint: paintOven },
+    PizzaPrepared: { columns: 96, rows: 56, paint: paintParcel },
+    DeliveryStarted: { columns: 96, rows: 56, paint: paintBicycle },
+    OrderDelivered: { columns: 96, rows: 56, paint: paintMap },
+    PaymentFailed: { columns: 64, rows: 40, paint: paintDeclined },
+    KitchenRejected: { columns: 64, rows: 40, paint: paintRejected },
+    DeliveryFailed: { columns: 64, rows: 40, paint: paintAbsent },
+    PaymentRefunded: { columns: 64, rows: 40, paint: paintRefund },
+    PizzaDiscarded: { columns: 64, rows: 40, paint: paintDiscarded }
+  };
+
+  const element = id => document.getElementById(id);
+  const wait = millis => new Promise(resolve => setTimeout(resolve, millis));
+  const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const rows = new Map();
+  let followNumber = 0;
+  let shownOrder = null;
+  let currentType = null;
+  let currentFrame = 0;
+  let sending = false;
+
+  function paintScene(canvas, type, frame) {
+    const scene = SCENES[type];
+    canvas.style.setProperty("--columns", scene.columns);
+    canvas.style.setProperty("--rows", scene.rows);
+    scene.paint(createPainter(canvas, scene.columns, scene.rows), darkScheme.matches ? NIGHT : DAY, frame, shownOrder);
+  }
+
+  function paintSign() {
+    const canvas = element("sign");
+    const painter = createPainter(canvas, 97, 40);
+    const ink = darkScheme.matches ? "cheese" : "red";
+    const shade = darkScheme.matches ? "redDark" : "cheese";
+    canvas.style.width = "291px";
+    canvas.style.height = "120px";
+    [["PIZZA", 0], ["DELIVERY", 20]].forEach(([word, y]) => {
+      painter.writeText(word, 1, y + 1, shade, 3);
+      painter.writeText(word, 0, y, ink, 3);
+    });
+  }
+
+  function paintAwning() {
+    const canvas = document.createElement("canvas");
+    const painter = createPainter(canvas, 16, 12);
+    [["red", "redDark", 0], [darkScheme.matches ? "#e8cfc0" : "white", "paperShade", 8]].forEach(([colour, shade, x]) => {
+      painter.box(x, 0, 8, 9, colour);
+      painter.box(x, 7, 8, 1, shade);
+      painter.box(x, 9, 8, 1, colour);
+      painter.box(x + 1, 10, 6, 1, colour);
+      painter.box(x + 2, 11, 4, 1, shade);
+    });
+    element("awning").style.backgroundImage = `url(${canvas.toDataURL()})`;
+  }
+
+  function paintEverything() {
+    paintAwning();
+    paintSign();
+    if (!element("empty").hidden) paintScene(element("empty-scene"), "KitchenAccepted", STILL_FRAME);
+    for (const [type, row] of rows) paintScene(row.canvas, type, STILL_FRAME);
+  }
+
+  function animateCurrentScene() {
+    if (document.hidden || reducedMotion.matches || !rows.has(currentType)) return;
+    currentFrame = (currentFrame + 1) % STILL_FRAME;
+    paintScene(rows.get(currentType).canvas, currentType, currentFrame);
+  }
+
+  function createGlyph(name) {
+    const cells = GLYPHS[name].flatMap((line, y) => [...line].map((cell, x) => cell === "#" ? `M${x} ${y}h1v1h-1z` : ""));
+    const holder = document.createElement("span");
+    holder.innerHTML = `<svg viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="${cells.join("")}"/></svg>`;
+    return holder.firstChild;
+  }
+
+  function showNotice(id, text) {
+    if (element(id).textContent !== text) element(id).textContent = text;
+    element(id).hidden = !text;
+  }
+
+  function showEmpty(title, text) {
+    shownOrder = null;
+    currentType = null;
+    rows.clear();
+    element("timeline").replaceChildren();
+    element("timeline").hidden = true;
+    element("ticket").hidden = true;
+    element("empty").hidden = false;
+    element("empty-title").textContent = title;
+    element("empty-text").textContent = text;
+    document.title = "Pizza delivery";
+    paintScene(element("empty-scene"), "KitchenAccepted", STILL_FRAME);
+  }
+
+  function showLoading() {
+    showEmpty("", "");
+    element("empty").hidden = true;
+    element("ticket").hidden = false;
+    element("order-number").textContent = "Your order";
+    element("order-status").className = "";
+    element("order-status").textContent = "Loading";
+    element("order-total").textContent = "";
+    showNotice("poll-notice", "");
+  }
+
+  function planRows(order) {
+    const events = new Map(order.timeline.map(event => [event.type, event]));
+    const failure = order.timeline.find(event => event.type in COMPENSATIONS);
+    if (!failure) {
+      const awaited = STEPS.find(type => !events.has(type));
+      return STEPS.map(type => ({ type, kind: "step", event: events.get(type),
+        state: events.has(type) ? "reached" : type === awaited ? "awaited" : "future" }));
+    }
+    const compensations = COMPENSATIONS[failure.type];
+    const arrived = order.timeline.filter(event => compensations.includes(event.type)).map(event => event.type);
+    const missing = order.status === "CANCELLING" ? compensations.filter(type => !events.has(type)) : [];
+    return [
+      ...STEPS.filter(type => events.has(type)).map(type => ({ type, kind: "step", event: events.get(type), state: "reached" })),
+      { type: failure.type, kind: "failure", event: failure, state: "reached" },
+      ...arrived.map(type => ({ type, kind: "compensation", event: events.get(type), state: "reached" })),
+      ...missing.map(type => ({ type, kind: "compensation", state: "awaited" }))
+    ];
+  }
+
+  function createRow(type) {
+    const item = document.createElement("li");
+    const dot = document.createElement("span");
+    const canvas = document.createElement("canvas");
+    const caption = document.createElement("p");
+    dot.className = "dot";
+    canvas.className = "scene pixel-frame";
+    canvas.setAttribute("aria-hidden", "true");
+    caption.className = "caption";
+    item.append(dot, canvas, caption);
+    const row = { item, dot, canvas, caption, signature: "" };
+    rows.set(type, row);
+    paintScene(canvas, type, STILL_FRAME);
+    return row;
+  }
+
+  function pickGlyph({ kind, state }) {
+    if (state === "future") return "none";
+    if (state === "awaited") return "waiting";
+    return { step: "check", failure: "cross", compensation: "undo" }[kind];
+  }
+
+  function createTextElement(tag, className, text) {
+    const created = document.createElement(tag);
+    created.className = className;
+    created.textContent = text;
+    return created;
+  }
+
+  function writeCaption(caption, { type, kind, state, event }, orderNumber) {
+    caption.replaceChildren();
+    if (event) {
+      const time = createTextElement("time", "", clock.format(new Date(event.occurredAt)));
+      time.dateTime = event.occurredAt;
+      caption.append(time, ` - ${LABELS[type]} (${orderNumber})`);
+      if (event.reason) caption.append(createTextElement("div", "reason", event.reason));
+      return;
+    }
+    caption.append(LABELS[type]);
+    if (state === "awaited") {
+      caption.append(createTextElement("div", "state", kind === "compensation" ? "Undoing this now" : "Up next"));
+    }
+  }
+
+  function updateRow(plan, order, isFirstView) {
+    const row = rows.get(plan.type) || createRow(plan.type);
+    const signature = `${plan.kind} ${plan.state}`;
+    if (row.signature === signature) return row.item;
+    const arrived = plan.state === "reached" && !isFirstView;
+    row.signature = signature;
+    row.item.className = `step ${signature}${arrived ? " arrived" : ""}`;
+    row.dot.replaceChildren(createGlyph(pickGlyph(plan)));
+    writeCaption(row.caption, plan, order.orderNumber);
+    return row.item;
+  }
+
+  function isInView(item) {
+    const bounds = item.getBoundingClientRect();
+    return bounds.bottom > 0 && bounds.top < innerHeight;
+  }
+
+  function scrollToRow(item) {
+    item.scrollIntoView({ block: "center", behavior: reducedMotion.matches ? "auto" : "smooth" });
+  }
+
+  function showTicket(order) {
+    const status = STATUSES[order.status];
+    element("ticket").hidden = false;
+    element("order-number").textContent = `Order ${order.orderNumber}`;
+    element("order-total").textContent = `Total ${money.format(order.totalCents / 100)}`;
+    element("order-status").className = `status-${order.status.toLowerCase().replace("_", "-")}`;
+    element("order-status").replaceChildren(createGlyph(status.glyph), status.text);
+    document.title = `${status.text} - Order ${order.orderNumber}`;
+  }
+
+  function announce(order, isFirstView, newEvents) {
+    const describe = event => `${LABELS[event.type]}${event.reason ? `: ${event.reason}` : ""}.`;
+    if (isFirstView) {
+      element("announcer").textContent = `Order ${order.orderNumber}. ${STATUSES[order.status].text}. ${describe(order.timeline.at(-1))}`;
+    } else if (newEvents.length) {
+      const ending = FINAL_STATUSES.includes(order.status) ? [`${STATUSES[order.status].text}.`] : [];
+      element("announcer").textContent = [...newEvents.map(describe), ...ending].join(" ");
+    }
+  }
+
+  function showOrder(order) {
+    const isFirstView = !shownOrder;
+    const knownTypes = new Set(shownOrder?.timeline.map(event => event.type));
+    const newEvents = order.timeline.filter(event => !knownTypes.has(event.type));
+    const wasInView = rows.has(currentType) && isInView(rows.get(currentType).item);
+    shownOrder = order;
+    element("empty").hidden = true;
+    element("timeline").hidden = false;
+    showTicket(order);
+    const plans = planRows(order);
+    const items = plans.map(plan => updateRow(plan, order, isFirstView));
+    const timeline = element("timeline");
+    if (timeline.children.length !== items.length || items.some((item, index) => timeline.children[index] !== item)) {
+      timeline.replaceChildren(...items);
+      const visibleTypes = new Set(plans.map(plan => plan.type));
+      [...rows.keys()].filter(type => !visibleTypes.has(type)).forEach(type => rows.delete(type));
+    }
+    const latestType = plans.findLast(plan => plan.event).type;
+    if (latestType !== currentType) {
+      if (rows.has(currentType)) paintScene(rows.get(currentType).canvas, currentType, STILL_FRAME);
+      currentType = latestType;
+      currentFrame = 0;
+      if (isFirstView ? !isInView(rows.get(latestType).item) : wasInView) scrollToRow(rows.get(latestType).item);
+    }
+    announce(order, isFirstView, newEvents);
+  }
+
+  async function loadOrder(orderId) {
+    const response = await fetch(`/orders/${encodeURIComponent(orderId)}`, {
+      headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLIS)
+    });
+    if (response.status === 404 || response.status === 400) return null;
+    if (!response.ok) throw new Error(`Status ${response.status}`);
+    return response.json();
+  }
+
+  async function followOrder(orderId) {
+    const follow = ++followNumber;
+    showLoading();
+    while (follow === followNumber) {
+      try {
+        const order = await loadOrder(orderId);
+        if (follow !== followNumber) return;
+        if (!order) {
+          showEmpty("We cannot find this order", "The link may be old. Place a new order and it will show up here.");
+          return;
+        }
+        showNotice("poll-notice", "");
+        showOrder(order);
+        if (FINAL_STATUSES.includes(order.status)) return;
+      } catch {
+        if (follow !== followNumber) return;
+        showNotice("poll-notice", "Connection lost. Still trying to reach the pizzeria.");
+      }
+      await wait(POLL_MILLIS);
+    }
+  }
+
+  function openLinkedOrder() {
+    const orderId = new URLSearchParams(location.search).get("order");
+    if (orderId) {
+      followOrder(orderId);
+    } else {
+      followNumber++;
+      showEmpty("Nothing in the oven yet", "Place an order and each step appears here with its time. Pick a failure to watch the earlier steps being undone.");
+    }
+  }
+
+  function readPendingRequest() {
+    return JSON.parse(sessionStorage.getItem(PENDING_KEY));
+  }
+
+  function showOrderForm() {
+    const pending = readPendingRequest();
+    element("place").setAttribute("aria-disabled", String(sending));
+    element("place").textContent = sending ? "Placing your order" : pending ? "Try again" : "Place an order";
+    element("failure").disabled = sending || Boolean(pending);
+    if (pending) element("failure").value = pending.simulateFailure;
+  }
+
+  async function sendOrder(request) {
+    const response = await fetch("/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLIS)
+    });
+    if (response.status >= 500) throw new Error(`Status ${response.status}`);
+    return { ok: response.ok, body: await response.json() };
+  }
+
+  async function placeOrder(event) {
+    event.preventDefault();
+    if (sending) return;
+    const request = readPendingRequest() || {
+      requestId: crypto.randomUUID(),
+      items: [{ productCode: "PEPPERONI", quantity: 1 }, { productCode: "ICE_TEA", quantity: 1 }],
+      deliveryAddress: DELIVERY_ADDRESS,
+      simulateFailure: element("failure").value
+    };
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(request));
+    sending = true;
+    showNotice("order-notice", "");
+    showOrderForm();
+    try {
+      const result = await sendOrder(request);
+      sessionStorage.removeItem(PENDING_KEY);
+      if (result.ok) {
+        history.pushState(null, "", `?order=${encodeURIComponent(result.body.orderId)}`);
+        followOrder(result.body.orderId);
+      } else {
+        showNotice("order-notice", result.body.detail || "The order was not accepted.");
+      }
+    } catch {
+      showNotice("order-notice", UNREACHABLE_TEXT);
+    }
+    sending = false;
+    showOrderForm();
+  }
+
+  element("order-form").addEventListener("submit", placeOrder);
+  darkScheme.addEventListener("change", paintEverything);
+  reducedMotion.addEventListener("change", paintEverything);
+  addEventListener("popstate", openLinkedOrder);
+  setInterval(animateCurrentScene, FRAME_MILLIS);
+  paintEverything();
+  showOrderForm();
+  if (readPendingRequest()) showNotice("order-notice", UNREACHABLE_TEXT);
+  openLinkedOrder();
+</script>
+</body>
+</html>

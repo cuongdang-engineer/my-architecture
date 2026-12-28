@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: payment
+  config:
+    import: classpath:event-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/payment}
+    username: ${DB_USERNAME:payment}
+    password: ${DB_PASSWORD:payment}
+
+server:
+  port: ${SERVER_PORT:8082}

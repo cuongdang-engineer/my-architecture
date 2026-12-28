@@ -1,0 +1,27 @@
+services:
+  kafka:
+    image: apache/kafka:4.2.0
+    mem_limit: 768m
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    ports:
+      - "127.0.0.1:9092:9092"
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  pizza-db:
+    image: postgres:18-alpine
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - ./postgres/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: pg_isready -h localhost -U postgres
+      interval: 2s
+      retries: 30

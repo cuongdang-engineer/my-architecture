@@ -1,0 +1,199 @@
+openapi: 3.1.0
+info:
+  title: Pizza Delivery Order API
+  version: 1.0.0
+  description: >-
+    Order a pizza and follow it. The payment, kitchen and delivery services do their steps
+    through Kafka events after the order is accepted, so poll the order to see its progress.
+servers:
+  - url: http://localhost:8081
+paths:
+  /orders:
+    post:
+      summary: Place an order
+      description: >-
+        Send the same request ID to retry. The answer is the order of the first try, with its current status.
+      operationId: placeOrder
+      tags: [order]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "201":
+          description: The order, new or from an earlier try
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: "`UNKNOWN_PRODUCT`, or no code when a field is missing or invalid"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /orders/{orderId}:
+    get:
+      summary: Get an order and its timeline
+      operationId: getOrder
+      tags: [order]
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: The order, with the oldest timeline entry first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: The order ID is not a UUID
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+components:
+  parameters:
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    OrderNotFound:
+      description: "`ORDER_NOT_FOUND`"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    OrderRequest:
+      type: object
+      required: [requestId, items, deliveryAddress]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          example: 6f1c2c1e-9f0a-4f43-9d7a-3b6f0a1c2d3e
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/OrderItemRequest"
+        deliveryAddress:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Must not be blank
+          example: 1 Test Street
+        simulateFailure:
+          type: string
+          enum: [NONE, PAYMENT, KITCHEN, DELIVERY]
+          default: NONE
+          description: The step that fails, to show its compensation
+    OrderItemRequest:
+      type: object
+      required: [productCode, quantity]
+      properties:
+        productCode:
+          type: string
+          description: "`PEPPERONI`, `MARGHERITA` or `ICE_TEA`"
+          example: PEPPERONI
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+          example: 1
+    Order:
+      type: object
+      required: [orderId, orderNumber, status, deliveryAddress, items, totalCents, timeline]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderNumber:
+          type: integer
+          format: int64
+          description: Starts at 1001
+          example: 1001
+        status:
+          type: string
+          enum: [IN_PROGRESS, DELIVERED, CANCELLING, CANCELLED]
+          description: "`CANCELLING` after a failure, until every compensation is done"
+        deliveryAddress:
+          type: string
+          example: 1 Test Street
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        totalCents:
+          type: integer
+          example: 1200
+        timeline:
+          type: array
+          description: Oldest first
+          items:
+            $ref: "#/components/schemas/TimelineEntry"
+    OrderItem:
+      type: object
+      required: [productCode, name, quantity, unitPriceCents]
+      properties:
+        productCode:
+          type: string
+          example: PEPPERONI
+        name:
+          type: string
+          example: Pepperoni pizza
+        quantity:
+          type: integer
+          example: 1
+        unitPriceCents:
+          type: integer
+          example: 1200
+    TimelineEntry:
+      type: object
+      required: [type, occurredAt]
+      properties:
+        type:
+          type: string
+          enum:
+            - OrderReceived
+            - PaymentAuthorized
+            - PaymentFailed
+            - PaymentRefunded
+            - KitchenAccepted
+            - KitchenRejected
+            - PreparationStarted
+            - PizzaPrepared
+            - PizzaDiscarded
+            - DeliveryStarted
+            - DeliveryFailed
+            - OrderDelivered
+        occurredAt:
+          type: string
+          format: date-time
+        reason:
+          type: [string, "null"]
+          description: "`null` unless the entry is a failure"
+          example: null
+    Problem:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        title:
+          type: string
+        detail:
+          type: string
+        code:
+          type: string
+          example: ORDER_NOT_FOUND

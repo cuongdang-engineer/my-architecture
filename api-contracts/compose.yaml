@@ -6,6 +6,7 @@ services:
     environment:
       URLS: >-
         [{"url": "/specs/lucky-draw.yaml", "name": "lucky-draw"},
-         {"url": "/specs/lucky-draw-lab.yaml", "name": "lucky-draw-lab"}]
+         {"url": "/specs/lucky-draw-lab.yaml", "name": "lucky-draw-lab"},
+         {"url": "/specs/pizza-delivery.yaml", "name": "pizza-delivery"}]
     volumes:
       - ./specs:/usr/share/nginx/html/specs:ro

@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: delivery
+  config:
+    import: classpath:event-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/delivery}
+    username: ${DB_USERNAME:delivery}
+    password: ${DB_PASSWORD:delivery}
+
+server:
+  port: ${SERVER_PORT:8084}
+
+delivery:
+  collection-time: 4s
+  travel-time: 6s
+  step-poll-interval: 200ms
+  step-batch-size: 100

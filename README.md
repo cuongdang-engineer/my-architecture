@@ -1,6 +1,6 @@
 # my-architecture
 
-Architecture labs. The main one is `lucky-draw`, a prize wheel under load on one Spring Boot app and one Postgres, with observability, an end-to-end API test and a non-functional test (NFT) around it.
+Architecture labs. The main one is `lucky-draw`, a prize wheel under load on one Spring Boot app and one Postgres, with observability, an end-to-end API test and a non-functional test (NFT) around it. `pizza-delivery` is a separate lab, a saga across four services on Kafka.
 
 ## Folders
 
@@ -11,6 +11,7 @@ Architecture labs. The main one is `lucky-draw`, a prize wheel under load on one
 | `e2e-api-test` | End-to-end API test in Python | [README](e2e-api-test/README.md) |
 | `nft-test` | k6 load test and its Grafana dashboard | [README](nft-test/README.md) |
 | `api-contracts` | OpenAPI contracts in Swagger UI | [README](api-contracts/README.md) |
+| `pizza-delivery` | Pizza orders as a choreographed saga: four Spring Boot services, Kafka and Postgres, not part of the flows below | [README](pizza-delivery/README.md) |
 | `spring-microservices-template` | Template for new Spring Boot labs, not part of the flows below | [README](spring-microservices-template/README.md) |
 
 ## Components
@@ -250,11 +251,14 @@ docker compose -f lucky-draw/compose.yaml down
 | 3002 | Grafana |
 | 4317, 4318 | Alloy OTLP, gRPC and HTTP |
 | 5435 | Postgres |
+| 5436 | Postgres of `pizza-delivery` |
 | 8080 | App with `bootRun` |
+| 8081 to 8084 | `pizza-delivery` services: order, payment, kitchen, delivery |
 | 8085 | App with `run-app.sh` |
 | 8087 | Lab dashboard |
 | 8088 | Swagger UI |
 | 8101 and up | App instances started by the lab dashboard |
+| 9092 | Kafka of `pizza-delivery` |
 | 12345 | Alloy UI |
 
 Mimir (9009), Loki (3100) and Tempo (3200) are reachable only inside the Docker network.

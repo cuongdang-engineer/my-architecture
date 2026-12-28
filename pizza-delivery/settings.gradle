@@ -1,0 +1,3 @@
+rootProject.name = 'pizza-delivery'
+
+include 'event-support', 'order', 'payment', 'kitchen', 'delivery'
